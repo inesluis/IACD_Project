@@ -11,4 +11,4 @@ __pycache__/
 data/
 .cache.sqlite
 
-docs/
+docs/Modelo/test_inputs/
