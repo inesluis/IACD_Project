@@ -1,18 +1,29 @@
 import random
 import sys
 from pathlib import Path
+from schedule_opt import machine
 
-def generate_productions(days:int, grain:int):
+#DEFENITIONS
+MIN_VAL_PROD = 0.0
+MAX_VAL_PROD = 25.0
+#MACHINES
+COSUMES  = [0,0]
+TIMES    = [0,0]
+COOLDOWN = [0,0]
+
+
+def generate_productions(days:int, grain:int, MIN_VAL_PROD:float, MAX_VAL_PROD:float):
     productions = list()
     for _ in range(days * grain):
-        p = round(random.uniform(0.0, 25.0), 2)
+        p = round(random.uniform(MIN_VAL_PROD, MAX_VAL_PROD), 2)
         productions.append(p)
     return productions
 
-def generate_machines(n_machines: int):
+
+def generate_machines(n_machines: int, COSUMES:list, TIMES:list, COOLDOWN:list)->list[machine]:
     machines = list()
     for _ in range(n_machines):
-        m = (random.randint(1,10), random.randint(1,5), random.randint(1,3))
+        m = (random.randint(50,70), random.randint(1,5), random.randint(1,3))
         machines.append(m)
     return machines
 

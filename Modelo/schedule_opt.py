@@ -8,6 +8,7 @@ import roar_net_api.algorithms as alg
 
 
 class Machine:
+
     def __init__(self, power: float, duration: int, times: int = 1):
         self.power = float(power)
         self.duration = int(duration)
