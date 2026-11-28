@@ -10,3 +10,5 @@ pyyaml
 matplotlib
 psycopg[binary]
 python-dotenv
+fastapi
+uvicorn[standard]
