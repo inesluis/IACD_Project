@@ -2,10 +2,9 @@
 
 Esta pasta contém os scripts que:
 
-1. preveem quanta energia cada instalação solar vai produzir nos próximos 7 dias;
-2. guardam o tempo que realmente fez (histórico);
-3. desenham o gráfico da produção prevista para amanhã;
-4. comparam a previsão com o que os painéis "produziram".
+1. preveem o tempo e quanta energia cada instalação solar vai produzir até ao fim da semana (ao domingo, a semana seguinte toda);
+2. desenham o gráfico da produção prevista para amanhã;
+3. comparam a previsão com o que os painéis "produziram".
 
 Os dados meteorológicos vêm da [Open-Meteo](https://open-meteo.com/) (gratuita, não precisa de chave). Os resultados ficam numa base de dados PostgreSQL.
 
@@ -15,7 +14,6 @@ Os dados meteorológicos vêm da [Open-Meteo](https://open-meteo.com/) (gratuita
 - [Resumo dos comandos](#resumo-dos-comandos)
 - [Ficheiros de configuração](#ficheiros-de-configuração)
 - [solar_forecast.py](#solar_forecastpy--previsão-da-produção-solar)
-- [weather_history.py](#weather_historypy--histórico-do-tempo)
 - [plot_tomorrow.py](#plot_tomorrowpy--gráfico-de-amanhã)
 - [forecast_check.py](#forecast_checkpy--previsão-vs-produzido)
 - [db.py](#dbpy--ligação-à-base-de-dados)
@@ -61,9 +59,7 @@ As tabelas são criadas automaticamente na primeira vez que um script corre, a p
 
 | O que quero fazer | Comando | Precisa da base de dados? |
 |---|---|---|
-| Prever a produção dos próximos 7 dias | `python -m api.weather.solar_forecast` | Sim |
-| Atualizar o histórico do tempo | `python -m api.weather.weather_history` | Sim |
-| Buscar o histórico de um intervalo de datas | `python -m api.weather.weather_history --start 2024-01-01 --end 2024-12-31` | Sim |
+| Prever a produção da semana (ao domingo) ou atualizá-la (noutro dia) | `python -m api.weather.solar_forecast` | Sim |
 | Ver o gráfico de amanhã | `python -m api.weather.plot_tomorrow` | Não |
 | Comparar previsão vs produzido de ontem | `python -m api.weather.forecast_check` | Sim |
 | Comparar previsão vs produzido de um dia | `python -m api.weather.forecast_check --date 2026-10-26` | Sim |
@@ -102,18 +98,16 @@ Para acrescentar uma instalação, basta acrescentar uma entrada. Todos os scrip
 
 | Chave | Para que serve |
 |---|---|
-| `url`, `hourly` | API de previsão e variáveis pedidas (temperatura, radiação no painel, vento) |
-| `forecast_days` | quantos dias completos a previsão cobre (7) |
+| `url`, `hourly` | API de previsão e as 23 variáveis pedidas e guardadas (temperatura, humidade, radiação, nuvens, vento, precipitação) |
 | `model_version` | nome da versão da fórmula; **mudar sempre que se mudar a fórmula ou uma constante** |
 | `constants` | constantes do modelo dos painéis (`noct`, `gamma`, `pr`; ver abaixo) |
-| `check` | definições do `forecast_check.py` (ruído de 10%, API das previsões antigas) |
-| `history` | definições do `weather_history.py` (API de arquivo, modelo ERA5, atraso, data inicial, variáveis) |
+| `check` | definições do `forecast_check.py` (ruído de 10%, API das previsões antigas, variáveis que essa API não tem) |
 
-> Se acrescentares uma variável a `history.hourly`, tens de acrescentar também a coluna à tabela `weather_history` em [database/schema.sql](../../database/schema.sql). Se não o fizeres, o script recusa-se a correr e diz qual coluna falta.
+> Se acrescentares uma variável a `hourly`, tens de acrescentar também a coluna à tabela `solar_forecast` em [database/schema.sql](../../database/schema.sql). Se não o fizeres, o script recusa-se a correr e diz qual coluna falta.
 
 ---
 
-## solar_forecast.py — previsão da produção solar
+ ## solar_forecast.py — previsão da produção solar
 
 ```
 python -m api.weather.solar_forecast
@@ -130,15 +124,35 @@ python -m api.weather.solar_forecast
 
 ### 1. Extract — buscar a previsão
 
-Para cada instalação, pede à Open-Meteo três variáveis hora a hora:
+Para cada instalação, pede à Open-Meteo as 23 variáveis de `hourly`, hora a hora, e guarda-as todas:
 
-- `gti` (*global tilted irradiance*): a radiação solar que chega **ao plano do painel**, em W/m². A Open-Meteo já a calcula para a inclinação e orientação de cada instalação.
+- temperatura (°C) e humidade relativa (%) a 2 m;
+- radiação, em W/m²: global horizontal (`shortwave_radiation`), direta, difusa, direta normal, no plano do painel e terrestre, cada uma como média da hora e como valor instantâneo (`_instant`);
+- nuvens (%): total, baixas, médias e altas;
+- vento (km/h) a 10, 80, 100 e 120 m;
+- precipitação da hora (mm).
+
+A fórmula da energia só usa duas:
+
+- `gti` (*global tilted irradiance*, na Open-Meteo `global_tilted_irradiance`): a radiação solar que chega **ao plano do painel**, em W/m². A Open-Meteo já a calcula para a inclinação e orientação de cada instalação.
 - `temperature_2m`: temperatura do ar, em °C.
-- `wind_speed_10m`: vento, em km/h (é guardado, mas a fórmula não o usa).
 
-A Open-Meteo começa sempre a previsão às 00:00 UTC de hoje, por isso inclui horas que já passaram. A função `next_hours` fica só com as horas **depois do momento em que o script correu**, até às 23:00 UTC daqui a 7 dias.
+As outras ficam guardadas para modelos e análises futuras.
 
-> Exemplo: se correr num **domingo**, a previsão cobre o resto de domingo e depois **segunda 00:00 até ao domingo seguinte 23:00**.
+### Que dias a previsão cobre
+
+As semanas vão de **segunda a domingo (UTC)**. O mesmo comando faz duas coisas, conforme o dia em que corre:
+
+| Dia em que corre | Cobre | Para quê |
+|---|---|---|
+| domingo | **segunda 00:00 até ao domingo seguinte 23:00** (7 dias) | a previsão da semana |
+| outro dia | **do dia seguinte 00:00 até domingo 23:00** dessa semana | atualizar o resto da semana, caso o tempo tenha mudado |
+
+Exemplos: uma execução na terça cobre quarta a domingo; uma no sábado cobre só o domingo. O próprio dia em que corre nunca é incluído.
+
+Pode correr-se quantas vezes se quiser. Cada execução fica guardada, e para cada dia vale a **mais recente feita antes desse dia** (ver [forecast_check.py](#forecast_checkpy--previsão-vs-produzido)).
+
+A Open-Meteo começa sempre a previsão às 00:00 UTC de hoje. O script pede só os dias necessários (`days_to_sunday`), e a função `in_window` fica com as horas da janela (`forecast_window`).
 
 Os pedidos ficam em cache durante 1 hora (`.cache.sqlite`) e são repetidos até 5 vezes se a ligação falhar.
 
@@ -167,71 +181,22 @@ A previsão é rejeitada (e **não é guardada**) se:
 
 - faltar alguma hora ou as horas não forem seguidas;
 - houver valores em falta;
-- `gti` for negativo;
+- nuvens ou humidade fora de 0 a 100%, ou radiação, vento ou precipitação negativos;
 - a energia de uma hora for negativa ou maior que `1,2 × kWp` (um pouco acima do pico, porque em horas frias e muito soalheiras o painel pode passar ligeiramente a potência nominal);
-- não cobrir exatamente da hora seguinte até ao fim do 7.º dia.
+- não cobrir exatamente do dia seguinte 00:00 até domingo 23:00 (a janela da tabela acima).
 
 ### 4. Load — guardar
 
 Grava tudo na tabela `solar_forecast` **numa só transação**: ou fica a previsão toda guardada, ou nada.
 
 - **Cada execução fica guardada** e não apaga as anteriores. É identificada por `forecast_run_at` (a hora a que o script correu).
-- `lead_days` diz a quantos dias de distância está cada hora: 0 = dia em que correu, 1 = dia seguinte (D+1), e assim por diante.
+- `lead_days` diz a quantos dias de distância está cada hora do dia em que correu: 1 = dia seguinte (D+1), e assim por diante, até 7.
 - `source` = `live` (as previsões reconstruídas pelo `forecast_check --replay` têm `replay`).
 
 **Exemplo de saída:**
 
 ```
 demo_coimbra: 98.4 kWh forecast, 180 rows saved to solar_forecast
-```
-
----
-
-## weather_history.py — histórico do tempo
-
-```
-python -m api.weather.weather_history
-python -m api.weather.weather_history --start 2024-01-01 --end 2024-12-31
-```
-
-Guarda o tempo que **realmente fez**, hora a hora, para cada instalação. Os dados vêm da **reanálise ERA5** (arquivo da Open-Meteo, modelo `era5_seamless`). Comparado com as previsões guardadas, mostra quanto a previsão se afastou da realidade.
-
-Guarda 23 variáveis: temperatura, humidade, vários tipos de radiação (média da hora e valor instantâneo), nuvens a várias alturas, vento a 10/80/100/120 m e precipitação.
-
-### Que dias vai buscar
-
-- **Primeira execução:** tudo desde `start_date` (2025-01-01).
-- **Execuções seguintes:** vê qual é a última hora guardada e vai buscar só os dias que faltam. Se um dia falhou ou o script não correu, esse dia é apanhado na vez seguinte.
-- **Atraso:** a ERA5 só é publicada uns 6 dias depois, por isso o histórico vai só até **hoje − 7 dias** (`lag_days`).
-- Os pedidos são divididos **por ano civil**, para nunca pedir mais de um ano de cada vez. São feitos do mais antigo para o mais recente. Se um falhar, a próxima execução retoma a partir dele.
-
-### Com `--start` e/ou `--end`
-
-Vai buscar um intervalo à escolha, por exemplo para carregar dias anteriores a `start_date` ou voltar a buscar dias.
-
-- Sem `--start` → começa em `start_date`.
-- Sem `--end` → acaba em hoje − 7 dias.
-- Um `--end` mais recente do que hoje − 7 dias é **recusado** (a reanálise ainda não está completa).
-- As horas que já existiam nesse intervalo são **substituídas** pelos novos valores, sem duplicados.
-
-### Verificações antes de guardar
-
-- tem exatamente 24 linhas por dia, da 00:00 do primeiro dia às 23:00 do último;
-- horas seguidas e sem valores em falta (se falta a última hora, avisa que a reanálise pode ainda não estar publicada);
-- nuvens e humidade entre 0 e 100%;
-- radiação, vento e precipitação não negativos.
-
-**Exemplo de saída:**
-
-```
-demo_coimbra: 2025-01-01 to 2025-12-31, 8760 rows saved
-demo_coimbra: 2026-01-01 to 2026-10-20, 7056 rows saved
-```
-
-ou, se já estiver tudo:
-
-```
-demo_coimbra: up to date (last day 2026-10-20)
 ```
 
 ---
@@ -268,35 +233,38 @@ python -m api.weather.forecast_check --replay 2026-10-11  # um domingo passado: 
 
 Serve para avaliar se a previsão acerta. `--date` e `--replay` não podem ser usados juntos.
 
-### A ideia: a previsão de domingo
+### A ideia: a previsão em vigor
 
-As semanas vão de **segunda a domingo (UTC)**. Cada dia é comparado com a **previsão feita no domingo anterior** a essa semana:
+Cada dia é comparado com a **previsão em vigor nesse dia**: a execução mais recente feita **desde o domingo que abre a sua semana até ao fim da véspera**. É a de domingo, ou uma atualização feita depois durante a semana. Assim vê-se se as atualizações melhoram as recomendações.
+
+Exemplo, com uma execução no domingo e uma atualização na terça:
 
 | Dia verificado | Previsão usada | Antecedência (`lead_days`) |
 |---|---|---|
-| segunda | domingo anterior | 1 dia |
-| terça | o mesmo domingo | 2 dias |
-| ... | ... | ... |
-| domingo | o mesmo domingo | 7 dias |
+| segunda | domingo | 1 dia |
+| terça | domingo (a atualização de terça só cobre a partir de quarta) | 2 dias |
+| quarta | terça | 1 dia |
+| ... | terça | ... |
+| domingo | terça | 5 dias |
 
-Por isso, **é preciso ter corrido o `solar_forecast.py` no domingo** (ou usar `--replay`). Se houver várias execuções nesse domingo, usa a mais recente. Prefere sempre uma execução `live` a uma `replay`.
+Por isso, **é preciso ter corrido o `solar_forecast.py` no domingo** ou depois, antes do dia verificado (ou usar `--replay`). Prefere sempre uma execução `live` a uma `replay`. O gráfico diz de que dia é a previsão usada (por exemplo, "Previsão de ter 13/10, 1 dia antes").
 
 ### O que é o "produzido"
 
 **Não existe contador real**, por isso o "produzido" é **simulado**:
 
 ```
-produzido = previsão de domingo × (1 + ruído),   ruído ~ Normal(0, 10%)
+produzido = previsão em vigor × (1 + ruído),   ruído ~ Normal(0, 10%)
 ```
 
 - O ruído é sorteado de forma independente para cada hora e nunca deixa o valor ficar negativo.
 - O ruído depende da instalação e do dia (semente fixa). Por isso, **verificar o mesmo dia outra vez dá exatamente os mesmos valores**.
-- A radiação (`gti`) recebe o mesmo fator que a energia. A temperatura e o vento ficam iguais à previsão.
+- A radiação (`gti`) recebe o mesmo fator que a energia. A temperatura e o vento (`wind_speed_10m`) ficam iguais à previsão. A `solar_actual` só guarda estas três variáveis meteorológicas.
 - O desvio do ruído está em `check.noise_std` no `open_meteo.yaml`.
 
 ### Passos para cada instalação e dia
 
-1. procura a previsão de domingo desse dia na tabela `solar_forecast` (tem de ter as 24 horas);
+1. procura a previsão em vigor desse dia na tabela `solar_forecast` (tem de ter as 24 horas);
 2. simula o "produzido";
 3. verifica os valores (as mesmas regras do `solar_forecast.py`);
 4. guarda na tabela `solar_actual` (correr de novo **substitui** e não duplica);
@@ -317,9 +285,11 @@ demo_coimbra 2026-10-26: forecast 12.3 kWh, produced 11.2 kWh (-9%), chart data\
 
 1. Vai à **Previous Runs API** da Open-Meteo, que guarda o que as previsões antigas diziam. Para o dia `domingo + k`, usa o que a previsão dizia **k dias antes**. É muito próximo da previsão desse domingo, mas não exatamente igual.
 2. Calcula a energia, verifica e guarda em `solar_forecast` com `source = 'replay'`. Um replay anterior do mesmo domingo é substituído. **As previsões `live` nunca são tocadas.**
-3. Verifica os 7 dias da semana (segunda a domingo), como acima.
+3. Verifica os 7 dias da semana (segunda a domingo), como acima, sempre com a previsão reconstruída: o replay não sabe que atualizações teriam sido pedidas.
 
 Se a previsão antiga vier com buracos (acontece às vezes a 7 dias), é rejeitada e não é guardada.
+
+A Previous Runs API não tem as nuvens por altura (`cloud_cover_low`, `_mid`, `_high`; ver `check.replay_unavailable`). Essas variáveis não são pedidas e ficam a `NULL` nas previsões `replay`.
 
 ---
 
@@ -346,10 +316,11 @@ Todas as horas estão em **UTC**.
 | Tabela | Escrita por | Uma linha por | Chave |
 |---|---|---|---|
 | `solar_forecast` | `solar_forecast.py`, `forecast_check.py --replay` | instalação × execução × hora | `user_id, forecast_run_at, time` |
-| `weather_history` | `weather_history.py` | instalação × hora | `user_id, time` |
 | `solar_actual` | `forecast_check.py` | instalação × hora | `user_id, time` |
 
 A base de dados também tem regras (`CHECK`) iguais às verificações em Python, por exemplo energia ≥ 0 e nuvens entre 0 e 100. Assim, nenhum valor errado entra por outro caminho.
+
+Na `solar_forecast`, as variáveis acrescentadas depois de `gti`, `temperature_2m` e `wind_speed_10m` aceitam `NULL`: as execuções guardadas antes de existirem não as têm, e os replays não têm as nuvens por altura. As previsões `live` novas têm sempre todas.
 
 Para espreitar os dados:
 
@@ -375,12 +346,11 @@ python -m pytest api/weather/tests
 | Ficheiro | Testa |
 |---|---|
 | `test_pv_model.py` | a fórmula da energia |
-| `test_forecast_window.py` | que horas a previsão cobre |
-| `test_validate.py` | as verificações da previsão |
+| `test_forecast_window.py` | que dias a previsão cobre, ao domingo e noutros dias |
+| `test_validate.py` | as verificações da previsão (horas, valores em falta, intervalos) |
 | `test_store.py` | a gravação em `solar_forecast` |
-| `test_history.py` | os dias a buscar e as verificações do histórico |
 | `test_plot_tomorrow.py` | a escolha das horas de "amanhã" na hora local |
-| `test_forecast_check.py` | a previsão de domingo, o ruído, o replay e a gravação em `solar_actual` |
+| `test_forecast_check.py` | a previsão em vigor (domingo e atualizações), o ruído, o replay e a gravação em `solar_actual` |
 | `test_db.py` | a ligação, a criação das tabelas e a verificação de colunas |
 
 Os testes que precisam da base de dados **são saltados** (*skipped*) se `TEST_DATABASE_URL` não estiver definido (no `.env`; ver `.env.example`). Quando correm, **desfazem tudo o que escrevem**, por isso podem usar a mesma base de dados dos scripts.
@@ -397,6 +367,5 @@ O ficheiro `tests/weather_api.ipynb` é um caderno de exploração da API, não 
 | `cannot connect to the database ... Is it running?` | a base de dados está desligada | abrir o Docker Desktop e `docker compose up -d db` |
 | `columns missing from table ...` | variável nova no YAML sem coluna na tabela | acrescentar a coluna em `database/schema.sql` |
 | `ModuleNotFoundError: No module named 'api'` | o comando não correu a partir de `Projeto/` | `cd` para a pasta `Projeto` e usar `python -m ...` |
-| `no Sunday forecast for the week of ...` | o `solar_forecast.py` não correu nesse domingo | usar `--replay <domingo>` |
+| `no forecast in force for ...` | o `solar_forecast.py` não correu desde o domingo dessa semana até à véspera do dia | usar `--replay <domingo>` |
 | `... is not over yet` | o dia (ou a semana do replay) ainda não acabou em UTC | escolher um dia anterior |
-| `--end ... is too recent` | a reanálise ERA5 ainda não está publicada | usar uma data até hoje − 7 dias |

@@ -1,13 +1,13 @@
-"""Forecast check: compare the Sunday forecast with what the panels "produced".
+"""Forecast check: compare the forecast in force with what the panels "produced".
 
-Each day of a week (Monday to Sunday, UTC) is compared with the forecast made
-on the Sunday before that week. There is no meter: "produced" is simulated as
-that Sunday forecast of each hour times (1 + noise), noise ~ N(0, noise_std)
-(10%, see open_meteo.yaml), never below 0.
+Each day (UTC) is compared with the forecast in force for it: the Sunday run
+or a later mid-week update (see forecast_in_force). There is no meter:
+"produced" is simulated as that forecast of each hour times (1 + noise),
+noise ~ N(0, noise_std) (10%, see open_meteo.yaml), never below 0.
 
-For each installation in configs/installations.yaml: find the Sunday forecast
-of the day in solar_forecast, simulate what was produced, check it, save it
-in solar_actual, and draw both in a chart.
+For each installation in configs/installations.yaml: find the forecast in
+force for the day in solar_forecast, simulate what was produced, check it,
+save it in solar_actual, and draw both in a chart.
 
 Run from the repository root, with the database up (docker compose up -d db):
 
@@ -42,28 +42,36 @@ from api.weather.plot_tomorrow import (
 )
 from api.weather.solar_forecast import (
     CONFIG_DIR,
-    FORECAST_COLUMNS,
+    RENAMED,
     build_client,
     check_values,
     estimate_energy,
     fetch_hourly,
     float_rows,
+    forecast_window,
     insert_forecast,
     load_yaml,
+    validate,
 )
 
 # Categorical slot 2 of the palette (slot 1, the forecast colour, comes from
 # plot_tomorrow); the pair is checked for colour blindness.
 PRODUCED_COLOR = "#eb6834"
 
+# Weather columns of solar_actual, copied from the forecast in force next to energy_kwh.
+ACTUAL_COLUMNS = ["gti", "temperature_2m", "wind_speed_10m"]
+
+# Short Portuguese weekday names, Monday first (date.weekday()), for the charts.
+WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
+
 # --- Plan: which day, which week --------------------------------------------
 
 
 def week_sunday(day):
-    """The Sunday whose forecast ``day`` is compared with.
+    """The Sunday that starts the week of ``day``.
 
-    Weeks run Monday to Sunday; the forecast is the one made on the Sunday
-    before the Monday on or before ``day``.
+    Weeks run Monday to Sunday; this is the Sunday before the Monday on or
+    before ``day``. Its run is the first forecast that covers the whole week.
     """
     monday = day - timedelta(days=day.weekday())
     return monday - timedelta(days=1)
@@ -88,15 +96,21 @@ def check_replay_sunday(sunday, today):
 
 
 def fetch_replay(client, config, installation, sunday):
-    """The forecast of ``sunday`` for Monday 00:00 to Sunday 23:00, from previous runs."""
-    names = [f"{name}_previous_day{k}" for name in config["hourly"] for k in range(1, 8)]
+    """The forecast of ``sunday`` for Monday 00:00 to Sunday 23:00, from previous runs.
+
+    The variables of config["hourly"] the Previous Runs API does not have
+    (check.replay_unavailable) are left out.
+    """
+    unavailable = config["check"]["replay_unavailable"]
+    variables = [name for name in config["hourly"] if name not in unavailable]
+    names = [f"{name}_previous_day{k}" for name in variables for k in range(1, 8)]
+    first, last = forecast_window(pd.Timestamp(sunday, tz="UTC"))
     raw = fetch_hourly(client, config["check"]["previous_runs_url"], installation, names,
-                       start_date=(sunday + timedelta(days=1)).isoformat(),
-                       end_date=(sunday + timedelta(days=7)).isoformat())
-    return pick_lead_columns(raw, sunday, config["hourly"])
+                       start_date=first.date().isoformat(), end_date=last.date().isoformat())
+    return pick_lead_columns(raw, sunday, variables)
 
 
-# --- Transform: "produced" = Sunday forecast x (1 + noise) ------------------
+# --- Transform: "produced" = forecast in force x (1 + noise) ----------------
 
 
 def noise_seed(user_id, day):
@@ -118,7 +132,7 @@ def simulate_actual(forecast, noise_std, seed):
     rng = np.random.default_rng(seed)
     factor = np.clip(1 + rng.normal(0, noise_std, len(forecast)), 0, None)
 
-    produced = forecast[[*FORECAST_COLUMNS, "energy_kwh"]].copy()
+    produced = forecast[[*ACTUAL_COLUMNS, "energy_kwh"]].copy()
     produced["gti"] = forecast["gti"] * factor
     produced["energy_kwh"] = forecast["energy_kwh"] * factor
     return produced
@@ -133,14 +147,14 @@ def pick_lead_columns(raw, sunday, variables):
     raw has columns "<variable>_previous_day1" to "_previous_day7" for Monday
     to Sunday. For the day sunday + k it keeps the "_previous_dayk" values:
     what the forecast said k days before. Returns one column per variable,
-    with global_tilted_irradiance renamed gti.
+    named as in solar_forecast (global_tilted_irradiance as gti).
     """
     days_ahead = (raw.index.normalize() - pd.Timestamp(sunday, tz="UTC")).days
     picked = pd.DataFrame(index=raw.index)
     for name in variables:
         picked[name] = [raw.at[time, f"{name}_previous_day{k}"]
                         for time, k in zip(raw.index, days_ahead)]
-    return picked.rename(columns={"global_tilted_irradiance": "gti"})
+    return picked.rename(columns=RENAMED)
 
 
 # --- Validate: sanity checks before saving ----------------------------------
@@ -156,22 +170,15 @@ def validate_day(frame, kwp, day):
 
 
 def validate_replay(forecast, kwp, sunday):
-    """Raise ValueError unless a replayed forecast covers Monday 00:00 to Sunday 23:00.
+    """Validate a replayed forecast like a run made at ``sunday`` 00:00 UTC.
 
-    Old forecasts can come back with gaps (e.g. 7 days ahead); those are
-    rejected, never saved.
+    So it must cover Monday 00:00 to Sunday 23:00. Old forecasts can come
+    back with gaps (e.g. 7 days ahead); those are rejected, never saved.
     """
-    check_values(forecast, kwp)
-    first = pd.Timestamp(sunday, tz="UTC") + pd.Timedelta(days=1)
-    last = first + pd.Timedelta(days=6, hours=23)
-    if len(forecast) != 7 * 24 or forecast.index[0] != first or forecast.index[-1] != last:
-        raise ValueError(
-            f"the replayed forecast does not cover {first:%Y-%m-%d %H:%M} to "
-            f"{last:%Y-%m-%d %H:%M} UTC"
-        )
+    validate(forecast, kwp, pd.Timestamp(sunday, tz="UTC"))
 
 
-# --- Load: save what was produced, find the Sunday forecast -----------------
+# --- Load: save what was produced, find the forecast in force --------------
 
 
 def upsert_actual(conn, actual, user_id, model_version, source, fetched_at):
@@ -180,9 +187,9 @@ def upsert_actual(conn, actual, user_id, model_version, source, fetched_at):
     An hour already stored is overwritten, so checking the same day twice
     leaves no duplicates. All rows go in one transaction.
     """
-    columns = ["user_id", "time", *FORECAST_COLUMNS, "energy_kwh",
+    columns = ["user_id", "time", *ACTUAL_COLUMNS, "energy_kwh",
                "model_version", "source", "fetched_at"]
-    values = float_rows(actual, [*FORECAST_COLUMNS, "energy_kwh"])
+    values = float_rows(actual, [*ACTUAL_COLUMNS, "energy_kwh"])
     rows = [
         (user_id, time, *row, model_version, source, fetched_at)
         for time, row in zip(actual.index, values)
@@ -206,40 +213,47 @@ def replace_replay_forecast(conn, forecast, user_id, model_version, sunday):
         return insert_forecast(conn, forecast, user_id, model_version, run_at, source="replay")
 
 
-def sunday_forecast(conn, user_id, day, source=None):
-    """Return (run_at, source, rows) of the Sunday forecast for ``day``.
+def forecast_in_force(conn, user_id, day, source=None):
+    """Return (run_at, source, rows) of the forecast in force for ``day``.
 
-    The run is the latest one made on the Sunday before the week of ``day``
-    (see week_sunday). With ``source`` given, only runs of that source count;
-    otherwise a live run is preferred over a replayed one. ``rows`` are the
-    24 hours of ``day``, indexed by UTC time, with the weather columns,
-    energy_kwh and lead_days.
+    That is the latest run made from the Sunday that starts the week of ``day``
+    up to the day before ``day``: the Sunday run, or a later mid-week update.
+    A run made on ``day`` itself does not count, since it starts the day after.
+    With ``source`` given, only runs of that source count; otherwise live runs
+    are preferred over replayed ones. ``rows`` are the 24 hours of ``day``,
+    indexed by UTC time, with the ACTUAL_COLUMNS, energy_kwh and lead_days.
     """
-    columns = ["time", *FORECAST_COLUMNS, "energy_kwh", "lead_days"]
+    columns = ["time", *ACTUAL_COLUMNS, "energy_kwh", "lead_days"]
     sunday = pd.Timestamp(week_sunday(day), tz="UTC")
-    monday = sunday + pd.Timedelta(days=1)
+    start = pd.Timestamp(day, tz="UTC")
     found = conn.execute(
         "SELECT forecast_run_at, source FROM solar_forecast"
         " WHERE user_id = %s AND forecast_run_at >= %s AND forecast_run_at < %s"
         " AND (%s::text IS NULL OR source = %s)"
         " ORDER BY (source = 'live') DESC, forecast_run_at DESC LIMIT 1",
-        (user_id, sunday, monday, source, source),
+        (user_id, sunday, start, source, source),
     ).fetchone()
     if found is None:
-        raise ValueError(f"no Sunday forecast for the week of {monday.date()}")
-    run_at, run_source = pd.Timestamp(found[0]).tz_convert("UTC"), found[1]
+        raise ValueError(
+            f"no forecast in force for {day}: none made from Sunday {sunday.date()} "
+            f"to {day - timedelta(days=1)}"
+        )
+    run_at, run_source = found
+    run_at = pd.Timestamp(run_at).tz_convert("UTC")
 
-    start = pd.Timestamp(day, tz="UTC")
     query = sql.SQL(
         "SELECT {columns} FROM solar_forecast"
         " WHERE user_id = %s AND forecast_run_at = %s AND source = %s"
         " AND time >= %s AND time <= %s ORDER BY time"
     ).format(columns=sql.SQL(", ").join(map(sql.Identifier, columns)))
     rows = conn.execute(
-        query, (user_id, found[0], run_source, start, start + pd.Timedelta(hours=23))
+        query, (user_id, run_at, run_source, start, start + pd.Timedelta(hours=23))
     ).fetchall()
     if len(rows) != 24:
-        raise ValueError(f"the Sunday forecast covers only {len(rows)} of the 24 hours of {day}")
+        raise ValueError(
+            f"the forecast of {run_at:%Y-%m-%d %H:%M} covers only {len(rows)} "
+            f"of the 24 hours of {day}"
+        )
 
     frame = pd.DataFrame(rows, columns=columns)
     frame["time"] = pd.to_datetime(frame["time"], utc=True)
@@ -291,9 +305,9 @@ def plot_check(day, user_id, kwp, run_at, source, lead):
         f"Previsão vs produzido — {user_id} ({kwp} kWp) — {date_:%d/%m/%Y}",
         x=0.01, ha="left", color=TEXT_PRIMARY, fontsize=13,
     )
-    # The run is always on a Sunday ("dom"): see sunday_forecast.
     ax.set_title(
-        f"Previsão de dom {run_at:%d/%m}, {lead} {days_word} antes{replay}  ·  "
+        f"Previsão de {WEEKDAYS[run_at.weekday()]} {run_at:%d/%m}, "
+        f"{lead} {days_word} antes{replay}  ·  "
         f"Previsto: {forecast_total:.1f} kWh  ·  Produzido: {produced_total:.1f} kWh  ·  "
         f"Diferença: {percent_difference(forecast_total, produced_total)}",
         loc="left", color=TEXT_SECONDARY, fontsize=10,
@@ -309,12 +323,12 @@ def plot_check(day, user_id, kwp, run_at, source, lead):
 def check_day(conn, config, installation, day, fetched_at, source=None):
     """Run every stage for one installation and day; return the summary line.
 
-    source: None to prefer the live Sunday run, "replay" to use the replayed one.
+    source: None to prefer live runs, "replay" to use the replayed Sunday.
     """
     user_id = installation["user_id"]
     kwp = installation["kwp"]
 
-    run_at, run_source, forecast = sunday_forecast(conn, user_id, day, source)
+    run_at, run_source, forecast = forecast_in_force(conn, user_id, day, source)
     actual = simulate_actual(forecast, config["check"]["noise_std"], noise_seed(user_id, day))
     validate_day(actual, kwp, day)
     upsert_actual(conn, actual, user_id, config["model_version"],
@@ -348,7 +362,7 @@ def rebuild_replay(conn, client, config, installation, sunday):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
-        description="Compare the Sunday solar forecast with what the panels produced."
+        description="Compare the solar forecast in force with what the panels produced."
     )
     which = parser.add_mutually_exclusive_group()
     which.add_argument("--date", type=date.fromisoformat, metavar="YYYY-MM-DD",
@@ -378,7 +392,7 @@ def main(argv=None):
         print(f"FAILED - {error}")
         return 1
 
-    conn = open_database("solar_actual", [*FORECAST_COLUMNS, "energy_kwh", "source"])
+    conn = open_database("solar_actual", [*ACTUAL_COLUMNS, "energy_kwh", "source"])
     if conn is None:
         return 1
 

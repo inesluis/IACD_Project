@@ -69,3 +69,16 @@ def test_insert_forecast_can_save_a_replay(db_conn, forecast):
         "SELECT DISTINCT source FROM solar_forecast WHERE user_id = 'demo'"
     ).fetchall()
     assert sources == [("replay",)]
+
+
+def test_insert_forecast_saves_every_weather_column(db_conn, forecast):
+    forecast["cloud_cover"] = 40.0
+
+    insert_forecast(db_conn, forecast, "demo", "physical-v1", RUN_AT)
+
+    clouds, low = db_conn.execute(
+        "SELECT min(cloud_cover), count(cloud_cover_low)"
+        " FROM solar_forecast WHERE user_id = 'demo'"
+    ).fetchone()
+    assert clouds == 40.0
+    assert low == 0  # a column the forecast does not have is left NULL

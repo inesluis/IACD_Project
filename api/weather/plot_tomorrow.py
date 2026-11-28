@@ -27,6 +27,9 @@ from api.weather.solar_forecast import (
 )
 
 TIMEZONE = "Europe/Lisbon"
+
+# The Open-Meteo variables estimate_energy needs.
+MODEL_VARIABLES = ["temperature_2m", "global_tilted_irradiance"]
 PLOT_DIR = Path("data") / "plots"
 
 BAR_COLOR = "#2a78d6"
@@ -102,7 +105,10 @@ def main():
         user_id = installation["user_id"]
         kwp = installation["kwp"]
         try:
-            weather = fetch_forecast(client, config, installation)
+            # Today and tomorrow in UTC cover tomorrow on the Lisbon clock; the
+            # chart only needs the two variables the energy formula uses.
+            weather = fetch_forecast(client, config, installation, forecast_days=2,
+                                     variables=MODEL_VARIABLES)
             forecast = estimate_energy(weather, kwp, config["constants"])
             day = tomorrow_only(forecast)
             # 23 or 25 hours on the days the clocks change.

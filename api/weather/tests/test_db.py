@@ -1,7 +1,7 @@
 import pytest
 
 from api.weather.db import check_columns, connect, ensure_schema
-from api.weather.solar_forecast import CONFIG_DIR, load_yaml
+from api.weather.solar_forecast import CONFIG_DIR, column_names, load_yaml
 
 
 def test_connect_without_url_explains_what_to_set(monkeypatch):
@@ -16,17 +16,17 @@ def test_ensure_schema_can_run_twice(db_conn):
     ensure_schema(db_conn)
 
 
-def test_check_columns_accepts_the_configured_history_variables(db_conn):
+def test_check_columns_accepts_the_configured_forecast_variables(db_conn):
     config = load_yaml(CONFIG_DIR / "open_meteo.yaml")
 
-    check_columns(db_conn, "weather_history", config["history"]["hourly"])
+    check_columns(db_conn, "solar_forecast", column_names(config["hourly"]))
 
 
 def test_check_columns_names_every_missing_column(db_conn):
     names = ["temperature_2m", "wind_speed_180m", "precipitation_probability"]
 
     with pytest.raises(ValueError, match="wind_speed_180m.*precipitation_probability"):
-        check_columns(db_conn, "weather_history", names)
+        check_columns(db_conn, "solar_forecast", names)
 
 
 def test_solar_actual_has_the_forecast_columns(db_conn):

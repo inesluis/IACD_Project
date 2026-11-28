@@ -3,15 +3,17 @@ from datetime import date
 import pandas as pd
 import pytest
 
+from api.weather import forecast_check
 from api.weather.forecast_check import (
     check_day_is_over,
     check_replay_sunday,
+    fetch_replay,
+    forecast_in_force,
     noise_seed,
     pick_lead_columns,
     replace_replay_forecast,
     simulate_actual,
     summary_line,
-    sunday_forecast,
     upsert_actual,
     validate_day,
     validate_replay,
@@ -75,39 +77,60 @@ def test_pick_lead_columns_uses_k_days_ahead_for_day_k():
     assert (picked.loc["2026-10-18"] == 7.0).all().all()
 
 
-# --- Transform: "produced" = Sunday forecast x (1 + noise) ------------------
+def test_replay_leaves_out_the_variables_previous_runs_does_not_have(monkeypatch):
+    asked = []
+
+    def fake_fetch_hourly(client, url, installation, names, **params):
+        asked.extend(names)
+        time = pd.date_range("2026-10-12", periods=7 * 24, freq=pd.Timedelta(hours=1),
+                             tz="UTC", name="time")
+        return pd.DataFrame({name: 1.0 for name in names}, index=time)
+
+    monkeypatch.setattr(forecast_check, "fetch_hourly", fake_fetch_hourly)
+    config = {
+        "hourly": ["temperature_2m", "global_tilted_irradiance", "cloud_cover_low"],
+        "check": {"previous_runs_url": "url", "replay_unavailable": ["cloud_cover_low"]},
+    }
+
+    picked = fetch_replay(None, config, {}, date(2026, 10, 11))
+
+    assert not any(name.startswith("cloud_cover_low") for name in asked)
+    assert list(picked.columns) == ["temperature_2m", "gti"]
+
+
+# --- Transform: "produced" = forecast in force x (1 + noise) ----------------
 
 
 @pytest.fixture
-def sunday_rows(weather):
-    """The 24 hours of a day as sunday_forecast returns them."""
+def day_rows(weather):
+    """The 24 hours of a day as forecast_in_force returns them."""
     rows = estimate_energy(weather, KWP, CONSTANTS)
     rows["lead_days"] = 1
     return rows
 
 
-def test_produced_keeps_the_hours_and_columns(sunday_rows):
-    produced = simulate_actual(sunday_rows, 0.10, seed=1)
+def test_produced_keeps_the_hours_and_columns(day_rows):
+    produced = simulate_actual(day_rows, 0.10, seed=1)
 
-    assert produced.index.equals(sunday_rows.index)
+    assert produced.index.equals(day_rows.index)
     assert list(produced.columns) == ["gti", "temperature_2m", "wind_speed_10m", "energy_kwh"]
 
 
-def test_without_noise_produced_equals_the_forecast(sunday_rows):
-    produced = simulate_actual(sunday_rows, 0.0, seed=1)
+def test_without_noise_produced_equals_the_forecast(day_rows):
+    produced = simulate_actual(day_rows, 0.0, seed=1)
 
-    assert (produced["energy_kwh"] == sunday_rows["energy_kwh"]).all()
-    assert (produced["gti"] == sunday_rows["gti"]).all()
+    assert (produced["energy_kwh"] == day_rows["energy_kwh"]).all()
+    assert (produced["gti"] == day_rows["gti"]).all()
 
 
-def test_noise_scales_energy_and_gti_by_the_same_factor(sunday_rows):
-    produced = simulate_actual(sunday_rows, 0.10, seed=1)
-    sunny = sunday_rows["gti"] > 0
-    energy_factor = produced["energy_kwh"][sunny] / sunday_rows["energy_kwh"][sunny]
-    gti_factor = produced["gti"][sunny] / sunday_rows["gti"][sunny]
+def test_noise_scales_energy_and_gti_by_the_same_factor(day_rows):
+    produced = simulate_actual(day_rows, 0.10, seed=1)
+    sunny = day_rows["gti"] > 0
+    energy_factor = produced["energy_kwh"][sunny] / day_rows["energy_kwh"][sunny]
+    gti_factor = produced["gti"][sunny] / day_rows["gti"][sunny]
 
     assert energy_factor.round(9).equals(gti_factor.round(9))
-    assert (produced["temperature_2m"] == sunday_rows["temperature_2m"]).all()
+    assert (produced["temperature_2m"] == day_rows["temperature_2m"]).all()
 
 
 def test_noise_has_a_standard_deviation_of_about_10_percent():
@@ -123,20 +146,20 @@ def test_noise_has_a_standard_deviation_of_about_10_percent():
     assert factor.std() == pytest.approx(0.10, abs=0.005)
 
 
-def test_produced_is_never_negative(sunday_rows):
+def test_produced_is_never_negative(day_rows):
     # With a huge noise many factors fall below zero; they are cut at 0.
-    produced = simulate_actual(sunday_rows, 5.0, seed=3)
+    produced = simulate_actual(day_rows, 5.0, seed=3)
 
     assert (produced["energy_kwh"] >= 0).all()
     assert (produced["gti"] >= 0).all()
-    assert (produced["energy_kwh"] == 0).sum() > (sunday_rows["energy_kwh"] == 0).sum()
+    assert (produced["energy_kwh"] == 0).sum() > (day_rows["energy_kwh"] == 0).sum()
 
 
-def test_same_installation_and_day_give_the_same_noise(sunday_rows):
+def test_same_installation_and_day_give_the_same_noise(day_rows):
     seed = noise_seed("demo_coimbra", date(2026, 10, 26))
 
-    first = simulate_actual(sunday_rows, 0.10, seed)
-    again = simulate_actual(sunday_rows, 0.10, noise_seed("demo_coimbra", date(2026, 10, 26)))
+    first = simulate_actual(day_rows, 0.10, seed)
+    again = simulate_actual(day_rows, 0.10, noise_seed("demo_coimbra", date(2026, 10, 26)))
 
     assert first.equals(again)
     assert seed != noise_seed("demo_coimbra", date(2026, 10, 27))
@@ -251,10 +274,18 @@ def test_upsert_actual_twice_leaves_no_duplicates_and_newer_values_win(db_conn):
     assert count(db_conn, "SELECT max(energy_kwh) FROM solar_actual WHERE user_id = 'demo'") == 1.0
 
 
+# 2026-10-11 is a Sunday; its week runs Monday 12 to Sunday 18 October.
+SUNDAY_RUN = pd.Timestamp("2026-10-11 18:00", tz="UTC")
+
+
+def save_run(conn, run_at, first):
+    """Save a live run made at ``run_at``, covering ``first`` 00:00 to Sunday 18 Oct 23:00."""
+    insert_forecast(conn, hours(f"{first} 00:00", "2026-10-18 23:00"),
+                    "demo", "physical-v1", run_at)
+
+
 def test_replaying_a_week_twice_replaces_only_the_replay(db_conn):
-    live_at = pd.Timestamp("2026-10-11 18:00", tz="UTC")
-    insert_forecast(db_conn, hours("2026-10-11 19:00", "2026-10-18 23:00"),
-                    "demo", "physical-v1", live_at)
+    save_run(db_conn, SUNDAY_RUN, "2026-10-12")
     week = hours("2026-10-12 00:00", "2026-10-18 23:00")
 
     replace_replay_forecast(db_conn, week, "demo", "physical-v1", date(2026, 10, 11))
@@ -263,37 +294,65 @@ def test_replaying_a_week_twice_replaces_only_the_replay(db_conn):
     assert count(db_conn, "SELECT count(*) FROM solar_forecast"
                           " WHERE user_id = 'demo' AND source = 'replay'") == 168
     assert count(db_conn, "SELECT count(*) FROM solar_forecast"
-                          " WHERE user_id = 'demo' AND source = 'live'") == 173
+                          " WHERE user_id = 'demo' AND source = 'live'") == 168
 
 
-def test_sunday_forecast_prefers_live_unless_replay_is_asked(db_conn):
-    live_at = pd.Timestamp("2026-10-11 18:00", tz="UTC")
-    insert_forecast(db_conn, hours("2026-10-11 19:00", "2026-10-18 23:00"),
-                    "demo", "physical-v1", live_at)
+def test_forecast_in_force_prefers_live_unless_replay_is_asked(db_conn):
+    save_run(db_conn, SUNDAY_RUN, "2026-10-12")
     replace_replay_forecast(db_conn, hours("2026-10-12 00:00", "2026-10-18 23:00"),
                             "demo", "physical-v1", date(2026, 10, 11))
 
-    run_at, source, rows = sunday_forecast(db_conn, "demo", date(2026, 10, 13))
+    run_at, source, rows = forecast_in_force(db_conn, "demo", date(2026, 10, 13))
     assert source == "live"
-    assert run_at == live_at
+    assert run_at == SUNDAY_RUN
     assert len(rows) == 24
     assert {"gti", "temperature_2m", "wind_speed_10m", "energy_kwh", "lead_days"} <= set(rows.columns)
 
-    run_at, source, rows = sunday_forecast(db_conn, "demo", date(2026, 10, 13), source="replay")
+    run_at, source, rows = forecast_in_force(db_conn, "demo", date(2026, 10, 13), source="replay")
     assert source == "replay"
     assert run_at == pd.Timestamp("2026-10-11 00:00", tz="UTC")
     assert (rows["lead_days"] == 2).all()
 
 
-def test_no_sunday_forecast_names_the_week(db_conn):
-    with pytest.raises(ValueError, match="no Sunday forecast for the week of 2026-10-12"):
-        sunday_forecast(db_conn, "demo", date(2026, 10, 13))
+def test_a_mid_week_update_is_in_force_from_the_next_day(db_conn):
+    save_run(db_conn, SUNDAY_RUN, "2026-10-12")
+    update = pd.Timestamp("2026-10-13 15:00", tz="UTC")  # Tuesday: Wednesday to Sunday
+    save_run(db_conn, update, "2026-10-14")
+
+    # Monday and Tuesday keep the Sunday run; the update starts the day after it.
+    assert forecast_in_force(db_conn, "demo", date(2026, 10, 12))[0] == SUNDAY_RUN
+    assert forecast_in_force(db_conn, "demo", date(2026, 10, 13))[0] == SUNDAY_RUN
+
+    run_at, _, rows = forecast_in_force(db_conn, "demo", date(2026, 10, 14))
+    assert run_at == update
+    assert (rows["lead_days"] == 1).all()
+    assert forecast_in_force(db_conn, "demo", date(2026, 10, 18))[0] == update
+
+
+def test_the_latest_of_several_updates_wins(db_conn):
+    first_update = pd.Timestamp("2026-10-13 09:00", tz="UTC")  # Tuesday: Wednesday to Sunday
+    latest = pd.Timestamp("2026-10-15 20:00", tz="UTC")  # Thursday: Friday to Sunday
+    save_run(db_conn, SUNDAY_RUN, "2026-10-12")
+    save_run(db_conn, first_update, "2026-10-14")
+    save_run(db_conn, latest, "2026-10-16")
+
+    assert forecast_in_force(db_conn, "demo", date(2026, 10, 15))[0] == first_update
+    assert forecast_in_force(db_conn, "demo", date(2026, 10, 17))[0] == latest
+
+
+def test_a_run_from_the_week_before_is_not_in_force(db_conn):
+    # A Saturday update of the week before covers only Sunday 11 October.
+    insert_forecast(db_conn, hours("2026-10-11 00:00", "2026-10-11 23:00"),
+                    "demo", "physical-v1", pd.Timestamp("2026-10-10 12:00", tz="UTC"))
+
+    with pytest.raises(ValueError, match="no forecast in force for 2026-10-12: "
+                                         "none made from Sunday 2026-10-11 to 2026-10-11"):
+        forecast_in_force(db_conn, "demo", date(2026, 10, 12))
 
 
 def test_partial_day_is_rejected(db_conn):
-    run_at = pd.Timestamp("2026-10-11 18:00", tz="UTC")
-    insert_forecast(db_conn, hours("2026-10-11 19:00", "2026-10-18 17:00"),
-                    "demo", "physical-v1", run_at)
+    insert_forecast(db_conn, hours("2026-10-12 00:00", "2026-10-18 17:00"),
+                    "demo", "physical-v1", SUNDAY_RUN)
 
     with pytest.raises(ValueError, match="covers only 18 of the 24 hours"):
-        sunday_forecast(db_conn, "demo", date(2026, 10, 18))
+        forecast_in_force(db_conn, "demo", date(2026, 10, 18))
