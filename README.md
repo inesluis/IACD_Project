@@ -1,8 +1,34 @@
 # IACD-project
 
+SolarCast forecasts how much energy each home's solar panels will produce over
+the week, and recommends when to run household appliances to use more of it.
+
+## Project structure
+
+| Folder | What it holds |
+|---|---|
+| `api/weather/` | solar production forecast and forecast check pipelines |
+| `api/appliances/` | EPREL appliance catalogue: download and model matching |
+| `backend/app/` | web API (FastAPI) used by the frontend |
+| `frontend/` | web app (React + Vite) |
+| `database/` | PostgreSQL schema (`schema.sql`) |
+| `data/raw/` | input datasets (historical weather; the UCI household dataset is not versioned) |
+| `data/baseline/` | simulated consumption profiles, described in `explicacao.txt` |
+| `data/plots/` | charts written by the pipelines (not versioned) |
+| `notebooks/` | exploration and dataset creation notebooks |
+| `docs/` | architecture diagrams, screen designs and simulation notes |
+
+## Setup
+
+Python packages (from the repository root, ideally in a virtual environment):
+
+    pip install -r requirements.txt
+
+The frontend also needs Node.js (see [Web app](#web-app)).
+
 ## Database
 
-Forecasts and weather history are stored in PostgreSQL, run with Docker.
+Forecasts are stored in PostgreSQL, run with Docker.
 The first time, copy the example settings and change the password:
 
     copy .env.example .env
@@ -17,8 +43,14 @@ in `.env`. All timestamps are stored in UTC.
 
 ## Solar production forecast
 
-Forecasts the hourly energy (kWh) each solar installation will produce over the
-next 7 days, from the Open-Meteo weather forecast and a physical panel model.
+Forecasts the hourly energy (kWh) each solar installation will produce, from
+the Open-Meteo weather forecast and a physical panel model.
+
+Each run fetches and saves 23 hourly weather variables (the `hourly` list in
+`api/weather/configs/open_meteo.yaml`): temperature, humidity, radiation (mean
+over the hour and instantaneous), cloud cover, wind at 10/80/100/120 m and
+precipitation. The panel model uses the irradiance on the panel plane (`gti`)
+and the temperature; the other variables are kept for later models.
 
 The code is in `api/weather/solar_forecast.py`, in one section per stage:
 
@@ -34,19 +66,22 @@ Run it from the repository root:
 
     python -m api.weather.solar_forecast
 
-A run covers the rest of its own day plus 7 full days (UTC), so a Sunday run
-covers Monday 00:00 to the next Sunday 23:00.
+Weeks run Monday to Sunday (UTC). A run on Sunday forecasts the whole next
+week, Monday 00:00 to Sunday 23:00. A run on any other day updates the rest
+of the week, from 00:00 the next day to Sunday 23:00 (e.g. a run on Tuesday
+covers Wednesday to Sunday), in case the weather has changed.
 
 Every run is kept, identified by `forecast_run_at`. The column `lead_days`
-says how far ahead each hour is: 0 for the day of the run, 1 for the next
-day (D+1), and so on. The column `source` is `live` for these runs and
+says how far ahead each hour is: 1 for the day after the run (D+1), and so
+on, up to 7. The column `source` is `live` for these runs and
 `replay` for past Sundays rebuilt by the forecast check (below).
 
 ## Forecast check
 
-Compares each day with the forecast made on the Sunday before its week
-(Monday to Sunday, UTC): Monday with the 1-day-ahead values, Tuesday with the
-2-days-ahead values, and so on. Run it the day after:
+Compares each day with the forecast in force for it: the latest run made
+from the Sunday that starts its week up to the day before (the Sunday run,
+or a later mid-week update). This shows whether the updates improve the
+recommendations. Run it the day after:
 
     python -m api.weather.forecast_check                      # yesterday (UTC)
     python -m api.weather.forecast_check --date 2026-10-26    # a chosen day
@@ -56,20 +91,23 @@ For each installation it saves what the panels "produced" in the table
 `solar_actual` (one row per hour; a re-run overwrites it) and draws
 `data/plots/<user_id>_<YYYY-MM-DD>_check.png` with both curves.
 
-- **"Produced"** is not metered, it is simulated: the Sunday forecast of each
+- **"Produced"** is not metered, it is simulated: the forecast in force for each
   hour times (1 + noise), with noise ~ N(0, 10%) drawn independently per hour
   and the result never below 0 (`noise_std` in the `check` section of
   `open_meteo.yaml`). The noise is seeded by installation and day, so checking
   the same day again gives the same values. Irradiance (`gti`) gets the same
   factor as the energy; temperature and wind are kept as forecast.
-- **No Sunday forecast for that week** (or one that does not cover the whole
-  day): that installation fails with a message; nothing is filled in.
+- **No forecast in force** (no run from that Sunday to the day before, or one
+  that does not cover the whole day): that installation fails with a
+  message; nothing is filled in.
 - **`--replay`** shows a whole past week without waiting for it. It rebuilds
   the Sunday forecast from Open-Meteo's Previous Runs API: for the day Sunday + k
   it takes what the forecast said k days before. That is close to, but not
   exactly, the run of that Sunday. It is saved with `source = 'replay'`,
   replacing an earlier replay of the same Sunday; live runs are never touched.
-  The daily check uses the live run of a Sunday when there is one.
+  The daily check prefers live runs when there are any. The
+  Previous Runs API has no cloud cover by height (low/mid/high), so a replay
+  leaves those columns NULL.
 
 To plot tomorrow's forecast for each installation (fetched live, not read
 from the database):
@@ -80,30 +118,6 @@ Installations are listed in `api/weather/configs/installations.yaml`. Azimuth
 follows the Open-Meteo convention, not compass degrees: 0 = south, -90 = east,
 90 = west. Model constants and the forecast length are in
 `api/weather/configs/open_meteo.yaml`.
-
-## Weather history
-
-Keeps the hourly weather that actually happened for each installation, from
-the ERA5 reanalysis (Open-Meteo archive, model `era5_seamless`), in the
-`weather_history` table. Compared with the stored forecasts, it shows how far
-the forecast was from reality.
-
-ERA5 is published about 6 days late, so the history goes up to 7 days ago
-(`lag_days` in the `history` section of `open_meteo.yaml`).
-
-    python -m api.weather.weather_history
-
-The first run loads everything since `start_date` (2025-01-01). After that,
-each run adds the new day; a day missed by a failed or skipped run is caught
-up automatically the next time.
-
-To fetch a chosen range instead, give `--start` and/or `--end` (UTC days).
-Hours already stored in that range are overwritten, so this also re-fetches
-days. A missing `--start` means `start_date`; a missing `--end` means 7 days
-ago. An `--end` later than that is refused, since the reanalysis is not
-complete yet.
-
-    python -m api.weather.weather_history --start 2024-01-01 --end 2024-12-31
 
 ## Appliance catalogue
 
@@ -156,3 +170,57 @@ From the repository root:
 
 The tests that need the database are skipped unless `TEST_DATABASE_URL` is
 set (see `.env.example`). They roll back everything they write.
+
+## Web app
+
+The web app has two parts:
+
+- `backend/`: the web API (FastAPI). For now every endpoint answers with
+  dummy data (`backend/app/dummy.py`): generated numbers, a small appliance
+  catalogue and the installation from `installations.yaml` as constants.
+  Accounts, appliances, selections and decisions are kept in memory and are
+  lost when the server stops. The paths and JSON shapes are final, so wiring
+  in the database only changes the inside of each endpoint.
+- `frontend/`: the screens from `docs/design/` (React + Vite, MUI components,
+  Recharts charts, TanStack Query for the API calls). Every API call goes
+  through `frontend/src/api/client.js`. Forgot password is out of scope.
+
+The backend does not need the database yet: it runs on its own.
+
+Start the API (from the repository root):
+
+    uvicorn backend.app.main:app --reload
+
+Its documentation, where each endpoint can be tried, is at
+http://localhost:8000/docs.
+
+The first time, install the frontend packages (needs Node.js):
+
+    cd frontend
+    npm install
+
+Then, in another terminal, start the frontend:
+
+    cd frontend
+    npm run dev
+
+Open http://localhost:5173 and log in with `demo` / `demo`, or create an
+account. Vite passes every request to `/api` on to the API on port 8000. If
+the API runs elsewhere, set `API_URL` before `npm run dev` (e.g.
+`API_URL=http://localhost:9000`).
+
+To build the static files for production (written to `frontend/dist/`, not
+versioned):
+
+    npm run build
+
+| Screen | Path | Endpoints |
+|---|---|---|
+| Login / sign-up | `/login`, `/registo` | `POST /api/auth/login`, `POST /api/auth/signup` |
+| Every screen (session, log out) | | `GET /api/me`, `POST /api/auth/logout` |
+| Home | `/` | `GET /api/dashboard` |
+| My appliances | `/maquinas`, `/maquinas/nova` | `GET`/`POST /api/me/appliances`, `GET /api/appliances/search` |
+| Weekly forecast: appliances and days | `/previsoes` | `GET /api/weeks/current`, `GET`/`PUT /api/weeks/{week_start}/selection`, `POST /api/weeks/{week_start}/recommendations` |
+| Weekly forecast: decisions, daily view | `/previsoes/decisoes?dia=` | `GET /api/weeks/current`, `GET /api/weeks/{week_start}/recommendations`, `GET /api/days/{day}`, `POST /api/days/{day}/refresh`, `POST /api/recommendations/{id}/decision` |
+| History | `/historico` | `GET /api/history`, `GET /api/history/{day}` |
+| Profile (tariff, installation) | `/perfil` | `PUT /api/me` |
