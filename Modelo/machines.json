@@ -1,0 +1,5 @@
+[
+  {"name": "Washing machine", "power_kw": 0.6, "duration_hours": 1, "runs": 2},
+  {"name": "Tumble dryer", "power_kw": 1.5, "duration_hours": 2, "runs": 1},
+  {"name": "Dishwasher", "power_kw": 0.8, "duration_hours": 2, "runs": 2}
+]

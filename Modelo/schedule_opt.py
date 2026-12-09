@@ -1,10 +1,7 @@
 import csv
 from pathlib import Path
-import random
 import sys
 import time
-
-import roar_net_api.algorithms as alg
 
 
 class Machine:
@@ -129,6 +126,24 @@ class Solution:
                     paid_consumption += max(0.0, machine.power - production_at_slot)
         return paid_consumption
 
+    def to_textio(self, file) -> None:
+        """Write one tab-separated row per scheduled machine activation."""
+        writer = csv.writer(file, delimiter="\t", lineterminator="\n")
+        writer.writerow(("machine_idx", "start_hour", "end_hour", "power_kw", "energy_kwh"))
+        allocations = []
+        for machine_idx, starts in self.positions.items():
+            machine = self.problem.machines[machine_idx]
+            for start_hour in starts:
+                allocations.append((start_hour, machine_idx, machine))
+        for start_hour, machine_idx, machine in sorted(allocations):
+            writer.writerow((
+                machine_idx,
+                start_hour,
+                start_hour + machine.duration,
+                f"{machine.power:.6f}",
+                f"{machine.power * machine.duration:.6f}",
+            ))
+
     def __str__(self):
         positions_str = f"Positions: {self.positions}"
         cost_str = f"Cost: {self.objective_value()}"
@@ -252,7 +267,18 @@ class Problem:
         return best_cost, best_schedule
 
     def heuristic_solution(self) -> Solution:
-        return alg.greedy_construction(self)
+        solution = self.empty_solution()
+        neighbourhood = self.construction_neighbourhood()
+        while not solution.is_feasible():
+            move = min(
+                neighbourhood.moves(solution),
+                key=lambda candidate: candidate.lower_bound_increment(solution),
+                default=None,
+            )
+            if move is None:
+                return solution
+            move.apply_move(solution)
+        return solution
 
     def solve(self):
         return self.all_solutions_no_collisions(
@@ -295,7 +321,7 @@ def run_multiple_problems(files_dir: Path):
 def main():
     problem_instance = Problem.from_textio(sys.stdin)
     print(problem_instance)
-    solution_instance = alg.greedy_construction(problem_instance)
+    solution_instance = problem_instance.heuristic_solution()
     print("Best Solution Found")
     print(solution_instance)
     print("Objective value: ")

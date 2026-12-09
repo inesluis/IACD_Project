@@ -1,4 +1,4 @@
-"""Dummy data for the web API, until the real tables and pipelines are wired in.
+"""Temporary in-memory state and demo data for the web API.
 
 Numbers are generated from fixed seeds, so the same day always gives the same
 values. What the user changes (account, appliances, selections, decisions)
@@ -161,11 +161,12 @@ def with_type_info(model):
     }
 
 
-def add_appliance(username, registration_number):
+def add_appliance(username, registration_number, name=None):
     model = find_model(registration_number)
     item = {
         "id": _new_id("appliance"),
         **with_type_info(model),
+        "name": (name or f'{model["brand"]} {model["model_identifier"]}').strip(),
         "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     USER_APPLIANCES.setdefault(username, []).append(item)
@@ -178,6 +179,14 @@ def appliances_of(username):
 
 def appliance_by_id(username, appliance_id):
     return next((a for a in appliances_of(username) if a["id"] == appliance_id), None)
+
+
+def rename_appliance(username, appliance_id, name):
+    appliance = appliance_by_id(username, appliance_id)
+    if appliance is None:
+        return None
+    appliance["name"] = name.strip()
+    return appliance
 
 
 # ---------------------------------------------------------------- energy
@@ -246,38 +255,15 @@ def recommendations_for(username, day):
     )
 
 
-def generate_day(username, day, selection):
-    """Place each selected appliance in the sunniest free hours of the day."""
-    for rec_id in [r["id"] for r in recommendations_for(username, day)]:
-        del RECOMMENDATIONS[rec_id]
-
-    solar = solar_kwh(day)
-    surplus = [s - b for s, b in zip(solar, BASELINE_KWH)]
-    for index, item in enumerate(selection):
-        if day.isoformat() not in item["days"]:
-            continue
-        appliance = appliance_by_id(username, item["user_appliance_id"])
-        hours = max(1, math.ceil((appliance["programme_minutes"] or 60) / 60))
-        energy = appliance["energy_kwh_cycle"] or 1.0
-        per_hour = energy / hours
-        start = max(range(24 - hours + 1), key=lambda h: (sum(surplus[h:h + hours]), -h))
-        covered = sum(min(per_hour, max(surplus[h], 0.0)) for h in range(start, start + hours))
-        for h in range(start, start + hours):
-            surplus[h] -= per_hour
+def replace_day_recommendations(username, day, recommendations):
+    for rec in recommendations_for(username, day):
+        del RECOMMENDATIONS[rec["id"]]
+    for recommendation in recommendations:
         rec_id = _new_id("recommendation")
         RECOMMENDATIONS[rec_id] = {
             "id": rec_id,
             "username": username,
-            "date": day.isoformat(),
-            "user_appliance_id": appliance["id"],
-            "letter": chr(ord("A") + index),
-            "appliance": f'{appliance["brand"]} {appliance["model_identifier"]}',
-            "type_label": appliance["type_label"],
-            "start_hour": start,
-            "end_hour": start + hours,
-            "energy_kwh": round(energy, 3),
-            "solar_share": round(covered / energy, 2),
-            "status": "pending",
+            **recommendation,
         }
 
 

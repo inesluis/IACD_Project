@@ -69,14 +69,6 @@ function DayPanel({ date, weekStart }) {
       afterChange()
     },
   })
-  const decide = useMutation({
-    mutationFn: ({ id, decision }) => api.decide(id, decision),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['day', date] })
-      afterChange()
-    },
-  })
-
   if (day.error) return <ErrorAlert error={day.error} onRetry={day.refetch} />
   if (!day.data) return <Loading />
   const { is_past: isPast, hourly, recommendations } = day.data
@@ -100,35 +92,50 @@ function DayPanel({ date, weekStart }) {
         <DayChart hourly={hourly} recommendations={recommendations} showConsumed={isPast} />
       </Section>
 
-      <Section title="Recomendações">
-        <ErrorAlert error={decide.error} />
-        {recommendations.length === 0 ? (
-          <Typography color="text.secondary">
-            Sem recomendações para este dia.{' '}
-            {!isPast && <>Escolhe máquinas e dias em <Link component={RouterLink} to="/previsoes">Previsões</Link>.</>}
-          </Typography>
-        ) : (
+    </>
+  )
+}
+
+function WeekRecommendations({ days, today, recommendations, weekStart }) {
+  const queryClient = useQueryClient()
+  const decide = useMutation({
+    mutationFn: ({ id, decision }) => api.decide(id, decision),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['weekRecommendations', weekStart] })
+      queryClient.invalidateQueries({ queryKey: ['day'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+  })
+  const grouped = days.map((date) => ({
+    date,
+    items: recommendations.filter((rec) => rec.date === date),
+  })).filter((group) => group.items.length > 0)
+
+  return (
+    <Section title="Recomendações da semana">
+      <ErrorAlert error={decide.error} />
+      {grouped.length === 0 ? (
+        <Typography color="text.secondary">Sem recomendações para esta semana. Escolhe máquinas e dias em <Link component={RouterLink} to="/previsoes">Previsões</Link>.</Typography>
+      ) : grouped.map(({ date, items }) => (
+        <Box key={date} sx={{ mb: 2 }}>
+          <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{weekday(date)}, {longDate(date)}</Typography>
           <List disablePadding>
-            {recommendations.map((rec, i) => (
+            {items.map((rec, index) => (
               <Box key={rec.id}>
-                {i > 0 && <Divider />}
+                {index > 0 && <Divider />}
                 <RecommendationItem
                   rec={rec}
-                  canDecide={!isPast}
+                  canDecide={date >= today}
                   busy={decide.isPending}
                   onDecide={(id, decision) => decide.mutate({ id, decision })}
                 />
               </Box>
             ))}
           </List>
-        )}
-        {!isPast && recommendations.length > 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            As horas são fixas: aceita as que te dão jeito e rejeita as outras.
-          </Typography>
-        )}
-      </Section>
-    </>
+        </Box>
+      ))}
+      {grouped.length > 0 && <Typography variant="caption" color="text.secondary">As horas são fixas: aceita as que te dão jeito e rejeita as outras.</Typography>}
+    </Section>
   )
 }
 
@@ -154,7 +161,7 @@ export default function WeekDecisionsPage() {
     <>
       <PageHeader
         title={weekTitle(week.data)}
-        action={<Button variant="outlined" component={RouterLink} to="/previsoes">Alterar máquinas e dias</Button>}
+        action={<Button variant="outlined" component={RouterLink} to={`/previsoes?dia=${encodeURIComponent(selected)}`}>Alterar máquinas e dias</Button>}
       />
       <Tabs
         value={selected}
@@ -179,6 +186,7 @@ export default function WeekDecisionsPage() {
         ))}
       </Tabs>
       <DayPanel key={selected} date={selected} weekStart={weekStart} />
+      {recs.data && <WeekRecommendations days={days} today={today} recommendations={recs.data} weekStart={weekStart} />}
     </>
   )
 }

@@ -1,7 +1,21 @@
 services:
+  modelo:
+    build:
+      context: .
+      dockerfile: Modelo/Dockerfile
+    environment:
+      FORECAST_DIR: /data/forecasts
+      USER_ID: ${USER_ID:-demo_coimbra}
+      MACHINE_CONFIG: /app/Modelo/machines.json
+    volumes:
+      - ./data/forecasts:/data/forecasts:ro
+
   db:
     image: postgres:16
-    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-solarcast}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solarcast}
+      POSTGRES_DB: ${POSTGRES_DB:-solarcast}
     ports:
       - "5432:5432"
     volumes:

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Button, Divider, InputAdornment, LinearProgress, List, ListItem, ListItemText, Stack,
@@ -14,8 +14,11 @@ import { applianceDetails } from './AppliancesPage.jsx'
 // Search the catalogue (all appliance types at once) and add a model.
 export default function NewAppliancePage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const returnDay = params.get('dia')
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
+  const [names, setNames] = useState({})
   const q = useDebounced(text.trim())
 
   const results = useQuery({
@@ -25,11 +28,11 @@ export default function NewAppliancePage() {
   })
 
   const add = useMutation({
-    mutationFn: (registrationNumber) => api.addAppliance(registrationNumber),
+    mutationFn: ({ registrationNumber, name }) => api.addAppliance(registrationNumber, name),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['appliances'] })
       queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-      navigate('/maquinas')
+      navigate(returnDay ? `/previsoes?dia=${encodeURIComponent(returnDay)}` : '/maquinas')
     },
   })
 
@@ -67,21 +70,30 @@ export default function NewAppliancePage() {
                       size="small"
                       loading={add.isPending && add.variables === m.registration_number}
                       disabled={add.isPending}
-                      onClick={() => add.mutate(m.registration_number)}
+                      onClick={() => add.mutate({ registrationNumber: m.registration_number, name: names[m.registration_number]?.trim() || `${m.brand} ${m.model_identifier}` })}
                     >
                       Adicionar
                     </Button>
                   }
                   sx={{ pr: 14 }}
                 >
-                  <ListItemText primary={`${m.brand} ${m.model_identifier}`} secondary={applianceDetails(m)} />
+                  <Stack spacing={0.5} sx={{ flex: 1, mr: 2 }}>
+                    <ListItemText primary={`${m.brand} ${m.model_identifier}`} secondary={applianceDetails(m)} />
+                    <TextField
+                      size="small"
+                      label="Nome da máquina"
+                      placeholder={`${m.brand} ${m.model_identifier}`}
+                      value={names[m.registration_number] ?? ''}
+                      onChange={(event) => setNames({ ...names, [m.registration_number]: event.target.value })}
+                    />
+                  </Stack>
                 </ListItem>
               </Stack>
             ))}
           </List>
         )}
       </Section>
-      <Button component={RouterLink} to="/maquinas">Voltar</Button>
+      <Button component={RouterLink} to={returnDay ? `/previsoes?dia=${encodeURIComponent(returnDay)}` : '/maquinas'}>Voltar</Button>
     </>
   )
 }

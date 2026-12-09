@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from . import dummy
+from .optimizer import ForecastUnavailable, ScheduleUnavailable, optimize_day, solar_forecast_for_day
 
 app = FastAPI(title="SolarCast API", version="0.1.0")
 
@@ -107,6 +108,11 @@ def dashboard(username: str = Depends(current_user)):
 
 class ApplianceIn(BaseModel):
     registration_number: int
+    name: str | None = None
+
+
+class ApplianceNameIn(BaseModel):
+    name: str
 
 
 @app.get("/api/appliances/search")
@@ -123,7 +129,17 @@ def my_appliances(username: str = Depends(current_user)):
 def add_my_appliance(body: ApplianceIn, username: str = Depends(current_user)):
     if dummy.find_model(body.registration_number) is None:
         raise HTTPException(404, "Modelo não encontrado no catálogo.")
-    return dummy.add_appliance(username, body.registration_number)
+    return dummy.add_appliance(username, body.registration_number, body.name)
+
+
+@app.put("/api/me/appliances/{appliance_id}")
+def rename_my_appliance(appliance_id: int, body: ApplianceNameIn, username: str = Depends(current_user)):
+    if not body.name.strip():
+        raise HTTPException(400, "O nome da máquina não pode ficar vazio.")
+    appliance = dummy.rename_appliance(username, appliance_id, body.name)
+    if appliance is None:
+        raise HTTPException(404, "Máquina não encontrada.")
+    return appliance
 
 
 # ---------------------------------------------------------------- weekly forecast
@@ -184,11 +200,25 @@ def put_selection(week_start: date, body: SelectionIn, username: str = Depends(c
 
 @app.post("/api/weeks/{week_start}/recommendations")
 def make_recommendations(week_start: date, username: str = Depends(current_user)):
-    """Recommendation Runtime (R-09 to R-11): new schedule for the days still to come."""
-    selection = dummy.SELECTIONS.get((username, _check_week(week_start)), [])
+    """Optimize each selected day using the saved solar forecast and user appliances."""
+    week_start = _check_week(week_start)
+    selection = dummy.SELECTIONS.get((username, week_start), [])
+    generated = {}
     for day in dummy.week_days(week_start):
         if day >= dummy.today():
-            dummy.generate_day(username, day, selection)
+            day_selection = [item for item in selection if day.isoformat() in item["days"]]
+            if not day_selection:
+                generated[day] = []
+                continue
+            try:
+                solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
+                generated[day] = optimize_day(username, day, day_selection, solar)
+            except ForecastUnavailable as error:
+                raise HTTPException(503, str(error)) from error
+            except ScheduleUnavailable as error:
+                raise HTTPException(422, str(error)) from error
+    for day, recommendations in generated.items():
+        dummy.replace_day_recommendations(username, day, recommendations)
     return week_recommendations(week_start, username)
 
 
@@ -220,6 +250,12 @@ def day_view(day: date, username: str = Depends(current_user)):
         regular, scheduled = dummy.consumption_kwh(username, day)
         consumed = [round(r + s, 3) for r, s in zip(regular, scheduled)]
     solar = dummy.solar_kwh(day)
+    if not is_past:
+        try:
+            solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
+        except ForecastUnavailable:
+            # Keep the demo graph available before a forecast has been saved.
+            pass
     return {
         "date": day.isoformat(),
         "is_past": is_past,
@@ -237,9 +273,19 @@ def refresh_day(day: date, username: str = Depends(current_user)):
     """Updates the forecast of a day still to come and recomputes its schedule."""
     if day < dummy.today():
         raise HTTPException(409, "Só se pode atualizar a previsão de hoje ou de dias futuros.")
-    dummy.SOLAR_VERSION[day] = dummy.SOLAR_VERSION.get(day, 0) + 1
     selection = dummy.SELECTIONS.get((username, dummy.week_start_of(day)), [])
-    dummy.generate_day(username, day, selection)
+    day_selection = [item for item in selection if day.isoformat() in item["days"]]
+    if not day_selection:
+        dummy.replace_day_recommendations(username, day, [])
+        return day_view(day, username)
+    try:
+        solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
+        recommendations = optimize_day(username, day, day_selection, solar)
+    except ForecastUnavailable as error:
+        raise HTTPException(503, str(error)) from error
+    except ScheduleUnavailable as error:
+        raise HTTPException(422, str(error)) from error
+    dummy.replace_day_recommendations(username, day, recommendations)
     return day_view(day, username)
 
 

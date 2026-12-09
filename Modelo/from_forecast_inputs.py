@@ -1,5 +1,12 @@
-import pandas as pd
+"""Backward-compatible entry point for running the forecast-backed optimizer."""
+
+import sys
 from pathlib import Path
 
-df = pd.read_parquet("/home/luis/Desktop/IACD_Project/data/forecasts/run_date=2026-11-27/demo_coimbra.parquet")
-    print(df.head())
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from Modelo.run_forecast import main
+
+
+if __name__ == "__main__":
+    main()

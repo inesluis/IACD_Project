@@ -81,8 +81,9 @@ export const api = {
 
   searchAppliances: (q) => request('GET', `/appliances/search?${query({ q })}`),
   myAppliances: () => request('GET', '/me/appliances'),
-  addAppliance: (registrationNumber) =>
-    request('POST', '/me/appliances', { registration_number: registrationNumber }),
+  addAppliance: (registrationNumber, name) =>
+    request('POST', '/me/appliances', { registration_number: registrationNumber, name }),
+  renameAppliance: (id, name) => request('PUT', `/me/appliances/${id}`, { name }),
 
   currentWeek: () => request('GET', '/weeks/current'),
   selection: (weekStart) => request('GET', `/weeks/${weekStart}/selection`),

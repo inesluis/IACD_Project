@@ -175,17 +175,17 @@ set (see `.env.example`). They roll back everything they write.
 
 The web app has two parts:
 
-- `backend/`: the web API (FastAPI). For now every endpoint answers with
-  dummy data (`backend/app/dummy.py`): generated numbers, a small appliance
-  catalogue and the installation from `installations.yaml` as constants.
-  Accounts, appliances, selections and decisions are kept in memory and are
-  lost when the server stops. The paths and JSON shapes are final, so wiring
-  in the database only changes the inside of each endpoint.
+- `backend/`: the web API (FastAPI). Dashboard and history data still use demo
+  values, and accounts, appliances, selections and decisions are kept in
+  memory. Weekly recommendations use the `Modelo` optimizer and saved
+  `solar_forecast` rows in PostgreSQL. Recommendations are held in memory and
+  are lost when the server stops.
 - `frontend/`: the screens from `docs/design/` (React + Vite, MUI components,
   Recharts charts, TanStack Query for the API calls). Every API call goes
   through `frontend/src/api/client.js`. Forgot password is out of scope.
 
-The backend does not need the database yet: it runs on its own.
+The backend needs PostgreSQL and a saved solar forecast to generate weekly
+recommendations. Start the database and run the weather forecast pipeline first.
 
 Start the API (from the repository root):
 
