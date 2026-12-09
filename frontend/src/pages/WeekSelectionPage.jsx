@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Avatar, Box, Button, Link, Stack, ToggleButton, ToggleButtonGroup, Typography,
+} from '@mui/material'
+import AutorenewIcon from '@mui/icons-material/Autorenew'
+import AddIcon from '@mui/icons-material/Add'
+import { api } from '../api/client.js'
+import { ErrorAlert, Loading, PageHeader, Section } from '../components/common.jsx'
+import { shortDate, weekday } from '../utils/format.js'
+
+export function weekTitle(week) {
+  return `Previsão da semana de ${shortDate(week.week_start)} a ${shortDate(week.week_end)}`
+}
+
+// Letters follow the order of the machines that have at least one day,
+// the same order the backend uses for the recommendations.
+function lettersFor(appliances, days) {
+  const chosen = appliances.filter((a) => days[a.id].length > 0)
+  return Object.fromEntries(chosen.map((a, i) => [a.id, String.fromCharCode(65 + i)]))
+}
+
+function SelectionEditor({ week, appliances, initial }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const isPast = (day) => day < week.today
+  const [days, setDays] = useState(() =>
+    Object.fromEntries(appliances.map((a) => [
+      a.id,
+      (initial.find((i) => i.user_appliance_id === a.id)?.days ?? []).filter((d) => !isPast(d)),
+    ])),
+  )
+  const letters = lettersFor(appliances, days)
+  const chosen = appliances.filter((a) => letters[a.id])
+
+  const recommend = useMutation({
+    mutationFn: async () => {
+      await api.saveSelection(week.week_start, chosen.map((a) => ({ user_appliance_id: a.id, days: days[a.id] })))
+      return api.makeRecommendations(week.week_start)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['selection'] })
+      queryClient.invalidateQueries({ queryKey: ['weekRecommendations'] })
+      queryClient.invalidateQueries({ queryKey: ['day'] })
+      navigate('/previsoes/decisoes')
+    },
+  })
+
+  return (
+    <>
+      <PageHeader
+        title={weekTitle(week)}
+        subtitle="Escolhe em que dias queres usar cada máquina. O SolarCast sugere a melhor hora."
+        action={
+          <Stack direction="row" spacing={1}>
+            <Button component={RouterLink} to="/previsoes/decisoes">Ver recomendações</Button>
+            <Button
+              variant="contained"
+              startIcon={<AutorenewIcon />}
+              loading={recommend.isPending}
+              disabled={chosen.length === 0}
+              onClick={() => recommend.mutate()}
+            >
+              Recomendação
+            </Button>
+          </Stack>
+        }
+      />
+      <ErrorAlert error={recommend.error} />
+      <Section>
+        <Stack spacing={3}>
+          {appliances.map((a) => (
+            <Box key={a.id}>
+              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1 }}>
+                <Avatar sx={{ width: 32, height: 32, fontSize: 16, bgcolor: letters[a.id] ? 'primary.main' : 'grey.300' }}>
+                  {letters[a.id] ?? '·'}
+                </Avatar>
+                <Box>
+                  <Typography fontWeight={600}>{a.brand} {a.model_identifier}</Typography>
+                  <Typography variant="body2" color="text.secondary">{a.type_label}</Typography>
+                </Box>
+              </Stack>
+              <ToggleButtonGroup
+                value={days[a.id]}
+                onChange={(_, value) => setDays({ ...days, [a.id]: value.sort() })}
+                color="primary"
+                size="small"
+                sx={{ flexWrap: 'wrap' }}
+                aria-label={`Dias para ${a.brand} ${a.model_identifier}`}
+              >
+                {week.days.map((d) => (
+                  <ToggleButton key={d} value={d} disabled={isPast(d)} sx={{ flexDirection: 'column', px: 1.5, lineHeight: 1.2 }}>
+                    <span>{weekday(d)}</span>
+                    <Typography variant="caption" component="span">{shortDate(d)}</Typography>
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Box>
+          ))}
+          <Link component={RouterLink} to="/maquinas/nova" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+            <AddIcon fontSize="small" /> outra máquina
+          </Link>
+        </Stack>
+      </Section>
+    </>
+  )
+}
+
+export default function WeekSelectionPage() {
+  const week = useQuery({ queryKey: ['week'], queryFn: api.currentWeek })
+  const appliances = useQuery({ queryKey: ['appliances'], queryFn: api.myAppliances })
+  const weekStart = week.data?.week_start
+  const selection = useQuery({
+    queryKey: ['selection', weekStart],
+    queryFn: () => api.selection(weekStart),
+    enabled: Boolean(weekStart),
+  })
+
+  const error = week.error || appliances.error || selection.error
+  if (error) return <ErrorAlert error={error} onRetry={() => { week.refetch(); appliances.refetch(); selection.refetch() }} />
+  if (!week.data || !appliances.data || !selection.data) return <Loading />
+
+  const schedulable = appliances.data.filter((a) => a.schedulable)
+  if (schedulable.length === 0) {
+    return (
+      <>
+        <PageHeader title={weekTitle(week.data)} />
+        <Section>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            Ainda não tens máquinas que se possam programar (máquinas de lavar ou secar).
+          </Typography>
+          <Button variant="contained" component={RouterLink} to="/maquinas/nova">Adicionar máquina</Button>
+        </Section>
+      </>
+    )
+  }
+  return <SelectionEditor week={week.data} appliances={schedulable} initial={selection.data.items} />
+}

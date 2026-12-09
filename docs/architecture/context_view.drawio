@@ -1,0 +1,61 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="VIEW-CTX" id="viewctx">
+    <mxGraphModel dx="1625" dy="854" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1450" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=14;rounded=0;" value="&lt;b style=&quot;font-size:22px;color:#1b2430;&quot;&gt;SolarCast · Context View (VIEW-CTX)&lt;/b&gt;" vertex="1">
+          <mxGeometry height="34" width="800" x="20" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontColor=#5B6675;rounded=0;" value="&lt;i style=&quot;font-size:14px;&quot;&gt;Who or what interacts with the system, and where is the system boundary?&lt;/i&gt;" vertex="1">
+          <mxGeometry height="22" width="700" x="20" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="h_usr" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#555555;rounded=0;" value="&lt;b&gt;EXTERNAL USER&lt;/b&gt;" vertex="1">
+          <mxGeometry height="20" width="250" x="120" y="387" as="geometry" />
+        </mxCell>
+        <mxCell id="h_sys" parent="1" style="text;html=1;whiteSpace=wrap;align=center;verticalAlign=top;fontSize=11;fontColor=#555555;rounded=0;" value="&lt;b&gt;SYSTEM OF INTEREST&lt;/b&gt;" vertex="1">
+          <mxGeometry height="20" width="380" x="560" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="h_ext" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#555555;rounded=0;" value="&lt;b&gt;EXTERNAL DATA SOURCES &amp;amp; SERVICES&lt;/b&gt;" vertex="1">
+          <mxGeometry height="20" width="230" x="1100" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="usr" parent="1" style="rounded=0;arcSize=6;dashed=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;verticalAlign=top;spacingTop=4;align=left;spacingLeft=8;spacingRight=6;" value="&lt;b&gt;HOME OWNER&lt;/b&gt;&lt;br&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot;&gt;external user · household (browser / web app)&lt;/font&gt;&lt;/i&gt;&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="50" width="250" x="120" y="414.5" as="geometry" />
+        </mxCell>
+        <mxCell id="sys" parent="1" style="rounded=0;arcSize=4;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#1b2430;strokeWidth=2;fontSize=12;verticalAlign=top;align=left;spacingLeft=14;spacingRight=10;spacingTop=8;" value="&lt;div style=&quot;text-align:center&quot;&gt;&lt;b style=&quot;font-size:15px&quot;&gt;SOLARCAST SYSTEM&lt;/b&gt;&lt;br&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot;&gt;system of interest · black box owned by the team&lt;/font&gt;&lt;/i&gt;&lt;/div&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px; line-height: 170%;&quot;&gt;&lt;b&gt;SYSTEM-OWNED RESPONSIBILITIES&lt;/b&gt;&lt;br&gt;• Acquire telemetry, weather forecast and appliance specs&amp;nbsp;&lt;br&gt;• Validate and retain input data&amp;nbsp;&lt;br&gt;• Compute baseline profile and solar production&lt;/font&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px; line-height: 170%;&quot;&gt;• Generate, compare and record the schedule&amp;nbsp;&lt;br&gt;• Serve results; record selections and decisions&amp;nbsp;&lt;br&gt;• Configure, monitor and protect access&amp;nbsp;&lt;/font&gt;&lt;/div&gt;&lt;div&gt;&lt;font style=&quot;font-size: 11px; line-height: 170%;&quot;&gt;&lt;br&gt;&lt;b&gt;KEY BOUNDARY RULES&lt;/b&gt;&lt;br&gt;• Recommends only; never controls appliances&amp;nbsp;&lt;br&gt;• No recommendation from missing/invalid inputs&amp;nbsp;&lt;br&gt;• Every recommendation is traceable to its inputs&amp;nbsp;&lt;/font&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="310" width="380" x="560" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="tel" parent="1" style="rounded=0;arcSize=6;dashed=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;verticalAlign=top;spacingTop=4;align=left;spacingLeft=8;spacingRight=6;" value="&lt;b&gt;HOUSEHOLD TELEMETRY SOURCE&lt;/b&gt;&lt;br&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot;&gt;external data source · simulated / public data (CON-02)&lt;/font&gt;&lt;/i&gt;" vertex="1">
+          <mxGeometry height="100" width="190" x="1120" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="wx" parent="1" style="rounded=0;arcSize=6;dashed=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;verticalAlign=top;spacingTop=4;align=left;spacingLeft=8;spacingRight=6;" value="&lt;b&gt;WEATHER FORECAST PROVIDER&lt;/b&gt;&lt;br&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot;&gt;external service · third-party public API&lt;/font&gt;&lt;/i&gt;&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="65" width="190" x="1120" y="407" as="geometry" />
+        </mxCell>
+        <mxCell id="cat" parent="1" style="rounded=0;arcSize=6;dashed=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;verticalAlign=top;spacingTop=4;align=left;spacingLeft=8;spacingRight=6;" value="&lt;b&gt;APPLIANCE CATALOGUE&lt;/b&gt;&lt;br&gt;&lt;i&gt;&lt;font style=&quot;font-size:10px&quot;&gt;external data source · public catalogue&lt;/font&gt;&lt;/i&gt;&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="50" width="190" x="1120" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="e_in" edge="1" parent="1" source="usr" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.4048;entryDx=0;entryDy=0;" target="sys" value="appliance &amp;amp; day selection&lt;br&gt;accept / reject decisions&lt;br&gt;login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_out" edge="1" parent="1" source="sys" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.6905;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" target="usr" value="forecasts, schedule,&lt;br&gt;baseline comparison,&lt;br&gt;history, status">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tel" edge="1" parent="1" source="tel" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.1964;entryDx=0;entryDy=0;" target="sys" value="consumption&lt;br&gt;measurements">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_wx" edge="1" parent="1" source="wx" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5417;entryDx=0;entryDy=0;" target="sys" value="hourly 7-day&lt;br&gt;forecast">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cat" edge="1" parent="1" source="cat" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.8869;entryDx=0;entryDy=0;" target="sys" value="cycle duration&lt;br&gt;&amp;amp; energy use">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="oos" parent="1" style="rounded=0;arcSize=6;dashed=1;dashPattern=4 4;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#9aa4b1;fontSize=12;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontColor=#4d5866;" value="&lt;b&gt;OUTSIDE THE SYSTEM BOUNDARY (not owned, no interaction)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:11px&quot;&gt;• Household appliances — the system never sends commands; the home owner starts them manually (CON-01)&lt;br&gt;• PV installation / inverter — production is estimated from the forecast and configured panel specs, not measured (CON-02)&lt;br&gt;• Weather forecasting and telemetry collection themselves — owned by the external providers&lt;/font&gt;" vertex="1">
+          <mxGeometry height="80" width="900" x="40" y="700" as="geometry" />
+        </mxCell>
+        <mxCell id="leg" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#5b6675;rounded=0;" value="&lt;b&gt;Legend&lt;/b&gt; &amp;nbsp; ── interaction crossing the boundary &amp;nbsp;|&amp;nbsp; solid box = system of interest (black box) &amp;nbsp;|&amp;nbsp; dashed box = external entity&amp;nbsp;" vertex="1">
+          <mxGeometry height="24" width="1000" x="40" y="800" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
