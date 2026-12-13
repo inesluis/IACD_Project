@@ -120,3 +120,19 @@ CREATE TABLE IF NOT EXISTS user_appliance (
     matched_at           timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS user_appliance_user ON user_appliance (user_id);
+
+-- Hourly household consumption, simulated in place of a smart meter
+-- (api/consumption/simulator.py). The machine columns are the cycles at the
+-- household's usual hours; the web API moves them when a recommendation is
+-- accepted. The hour still running holds only the part already elapsed.
+CREATE TABLE IF NOT EXISTS consumption_actual (
+    user_id     text             NOT NULL,
+    time        timestamptz      NOT NULL,
+    base_kwh    double precision NOT NULL CHECK (base_kwh >= 0),
+    lavar_kwh   double precision NOT NULL CHECK (lavar_kwh >= 0),
+    loica_kwh   double precision NOT NULL CHECK (loica_kwh >= 0),
+    secar_kwh   double precision NOT NULL CHECK (secar_kwh >= 0),
+    source      text             NOT NULL,   -- 'simulated'
+    updated_at  timestamptz      NOT NULL,
+    PRIMARY KEY (user_id, time)
+);

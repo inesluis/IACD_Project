@@ -119,6 +119,39 @@ follows the Open-Meteo convention, not compass degrees: 0 = south, -90 = east,
 90 = west. Model constants and the forecast length are in
 `api/weather/configs/open_meteo.yaml`.
 
+## Household consumption (simulated)
+
+There is no smart meter, so `api/consumption/simulator.py` writes the home's
+hourly consumption into `consumption_actual`. Each day copies a real day of the
+profile `Perfil_2_Escritorio` (`data/baseline/`) with the same month and
+weekday, with +-5% noise on the base load. Start it with the database:
+
+    docker compose up -d --build db simulator
+
+It fills the last 30 days, then updates the running hour every minute. After a
+stop it fills the gap. Nothing is written for the future.
+
+The web API reads this table (when `DATABASE_URL` is set). The optimizer takes
+the usual base load of each hour from the last 30 days, weekdays and weekends
+apart, and gives no recommendation without that history. An accepted
+recommendation moves that machine from its usual hours to the recommended ones.
+
+When the API starts, the demo account gets recommendations already decided
+(accepted when they use some sun, rejected at 0% sun) from 13 November to the end of the current week, for every
+day with a saved solar forecast. To have a past week, rebuild its forecast with the
+Sunday that precedes it:
+
+    python -m api.weather.forecast_check --replay 2026-12-06
+
+Past days can also be accepted or rejected (the consumption is simulated), and
+the charts follow. These decisions are in memory: a restart of the API gives the
+automatic ones again.
+
+**Still to do:** these decisions are provisional. The recommendations use the
+demo appliances, not the ones the client chose from the appliance catalogue,
+which is not connected yet. When it is, the history from 13 November has to be
+rebuilt with the client's appliances.
+
 ## Appliance catalogue
 
 The catalogue of household appliances comes from EPREL, the EU energy label
@@ -166,7 +199,7 @@ it:
 
 From the repository root:
 
-    python -m pytest api/weather/tests api/appliances/tests
+    python -m pytest api/weather/tests api/appliances/tests api/consumption/tests
 
 The tests that need the database are skipped unless `TEST_DATABASE_URL` is
 set (see `.env.example`). They roll back everything they write.

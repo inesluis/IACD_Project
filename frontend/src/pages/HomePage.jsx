@@ -59,11 +59,11 @@ export default function HomePage() {
 
           <Section title="Últimas 48 horas">
             <ResponsiveContainer width="100%" height={320}>
-              <ComposedChart data={dashboard.data.hourly} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
+              <ComposedChart data={dashboard.data.hourly} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="time" tickFormatter={timeTick} interval={5} />
-                <YAxis width={50} tickFormatter={(v) => v.toFixed(1)}
-                  label={{ value: 'kWh', angle: -90, position: 'insideLeft', offset: 20 }} />
+                <XAxis dataKey="time" tickFormatter={timeTick} interval={5} tickMargin={10} />
+                <YAxis width={60} tickMargin={6} tickFormatter={(v) => v.toFixed(1)}
+                  label={{ value: 'kWh', angle: -90, position: 'insideLeft', offset: 8 }} />
                 <Tooltip
                   formatter={(value) => kwh(value)}
                   labelFormatter={(time) => `${shortDate(time.slice(0, 10))} ${time.slice(11, 13)}h`}

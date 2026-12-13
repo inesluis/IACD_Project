@@ -7,9 +7,19 @@ lives in memory and is lost when the server restarts.
 All energy is in kWh per hour. Hours are 0-23, UTC, like the pipelines.
 """
 import math
+import os
 import random
 import secrets
+import time
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+
+from dotenv import load_dotenv
+
+from api.consumption.simulator import MACHINES, read_baseline, read_day
+from api.weather.db import connect
+
+load_dotenv()
 
 # The solar installation, kept constant for now (copied from
 # api/weather/configs/installations.yaml).
@@ -206,22 +216,49 @@ def solar_kwh(day):
     return round_kwh(values)
 
 
+# Simulated machine columns replaced by an accepted cycle of each appliance type.
+MACHINES_OF_TYPE = {"maq_lavar": ("lavar",), "maq_loica": ("loica",), "maq_secar": ("secar",),
+                    "maq_lavar_secar": ("lavar", "secar")}
+
+
+@lru_cache(maxsize=128)
+def _measured(day, tick):
+    """The simulated meter of one day; ``tick`` expires the cache."""
+    with connect() as conn:
+        return read_day(conn, INSTALLATION["user_id"], day)
+
+
+def baseline_kwh(day):
+    """The home's usual base load for each hour, or None without history."""
+    if not os.getenv("DATABASE_URL"):
+        return BASELINE_KWH  # no database: demo numbers
+    with connect() as conn:
+        means = read_baseline(conn, INSTALLATION["user_id"], day, today())
+    return means and round_kwh(means)
+
+
 def consumption_kwh(username, day):
     """What the home used: regular use plus the appliance cycles that ran."""
-    rng = _rng("consumption", username, day)
-    regular = [b * rng.uniform(0.8, 1.25) for b in BASELINE_KWH]
-    scheduled = [0.0] * 24
     accepted = [r for r in RECOMMENDATIONS.values()
                 if r["username"] == username and r["date"] == day.isoformat() and r["status"] == "accepted"]
-    if accepted:
-        for rec in accepted:
-            per_hour = rec["energy_kwh"] / (rec["end_hour"] - rec["start_hour"])
-            for hour in range(rec["start_hour"], rec["end_hour"]):
-                scheduled[hour] += per_hour
-    elif rng.random() < 0.6:  # a made-up cycle, so the history is not empty
-        start = rng.randint(9, 15)
-        for hour in range(start, start + 2):
-            scheduled[hour] += 0.35
+    if os.getenv("DATABASE_URL"):
+        measured = _measured(day, int(time.monotonic() // 30))
+        machines = {m: list(measured[f"{m}_kwh"]) for m in MACHINES}
+        for rec in accepted:  # it ran at the recommended hours, not the usual ones
+            appliance = appliance_by_id(username, rec["user_appliance_id"])
+            for machine in MACHINES_OF_TYPE[appliance["appliance_type"]]:
+                machines[machine] = [0.0] * 24
+        # Machines at their usual hours are regular use; only accepted cycles are scheduled.
+        regular = [sum(values) for values in zip(measured["base_kwh"], *machines.values())]
+        scheduled = [0.0] * 24
+    else:  # no database: demo numbers
+        rng = _rng("consumption", username, day)
+        regular = [b * rng.uniform(0.8, 1.25) for b in BASELINE_KWH]
+        scheduled = [0.0] * 24
+    for rec in accepted:
+        per_hour = rec["energy_kwh"] / (rec["end_hour"] - rec["start_hour"])
+        for hour in range(rec["start_hour"], rec["end_hour"]):
+            scheduled[hour] += per_hour
     return round_kwh(regular), round_kwh(scheduled)
 
 

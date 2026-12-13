@@ -10,6 +10,18 @@ services:
     volumes:
       - ./data/forecasts:/data/forecasts:ro
 
+  # Simulated smart meter: fills the history, then writes every minute.
+  simulator:
+    build:
+      context: .
+      dockerfile: api/consumption/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-solarcast}:${POSTGRES_PASSWORD:-solarcast}@db:5432/${POSTGRES_DB:-solarcast}
+      USER_ID: ${USER_ID:-demo_coimbra}
+
   db:
     image: postgres:16
     environment:

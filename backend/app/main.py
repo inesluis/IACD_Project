@@ -10,16 +10,30 @@ Run from the repository root:
 
 Interactive documentation: http://localhost:8000/docs
 """
+import logging
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Literal
+
+import psycopg
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from . import dummy
+from . import dummy, history as demo_history
 from .optimizer import ForecastUnavailable, ScheduleUnavailable, optimize_day, solar_forecast_for_day
 
-app = FastAPI(title="SolarCast API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(_app):
+    log = logging.getLogger("uvicorn.error")
+    try:
+        log.info("Demo history: recommendations for %s day(s)", demo_history.seed())
+    except psycopg.Error as error:
+        log.warning("No demo history, the database failed: %s", error)
+    yield
+
+
+app = FastAPI(title="SolarCast API", version="0.1.0", lifespan=lifespan)
 
 
 # ---------------------------------------------------------------- auth
@@ -234,8 +248,6 @@ def decide(rec_id: int, body: DecisionIn, username: str = Depends(current_user))
     rec = dummy.RECOMMENDATIONS.get(rec_id)
     if rec is None or rec["username"] != username:
         raise HTTPException(404, "Recomendação não encontrada.")
-    if date.fromisoformat(rec["date"]) < dummy.today():
-        raise HTTPException(409, "Esse dia já passou.")
     rec["status"] = body.decision
     return dummy.public_recommendation(rec)
 
@@ -256,11 +268,12 @@ def day_view(day: date, username: str = Depends(current_user)):
         except ForecastUnavailable:
             # Keep the demo graph available before a forecast has been saved.
             pass
+    usual_load = dummy.baseline_kwh(day) or [0.0] * 24
     return {
         "date": day.isoformat(),
         "is_past": is_past,
         "hourly": [
-            {"hour": h, "solar_kwh": solar[h], "baseline_kwh": dummy.BASELINE_KWH[h],
+            {"hour": h, "solar_kwh": solar[h], "baseline_kwh": usual_load[h],
              "consumed_kwh": consumed[h] if consumed else None}
             for h in range(24)
         ],

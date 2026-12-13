@@ -1,14 +1,15 @@
 import { createTheme } from '@mui/material'
 
-// Purple, as in the screen designs (design/).
+// The interface is purple; in the charts each thing has its own colour:
+// sun = yellow, consumption = blue, accepted = green, usual load = grey.
 export const colors = {
-  solar: '#9575cd',
-  solarFill: '#d1c4e9',
-  consumption: '#4527a0',
-  baseline: '#311b92',
-  consumed: '#b39ddb',
-  scheduled: '#7e57c2',
-  regular: '#d1c4e9',
+  solar: '#eda100',
+  solarFill: '#fbe3a6',
+  consumption: '#2a78d6',
+  baseline: '#6b6b6b',
+  consumed: '#2a78d6',
+  scheduled: '#008300',
+  regular: '#2a78d6',
 }
 
 const theme = createTheme({

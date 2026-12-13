@@ -49,7 +49,9 @@ def solar_forecast_for_day(day: date, user_id: str) -> tuple[list[float], str]:
 
     if len(rows) != 24 or [row[0].astimezone(timezone.utc).hour for row in rows] != list(range(24)):
         raise ForecastUnavailable(f"The saved solar forecast for {day.isoformat()} does not contain 24 consecutive UTC hours.")
-    return [float(row[1]) for row in rows], f"{source} forecast run {forecast_run_at.isoformat()}"
+    # A row's time is the END of its hour (database/schema.sql): the row of 12:00
+    # is hour 11. Hour 23 would be the next day's 00:00 row, always dark here.
+    return [float(row[1]) for row in rows[1:]] + [0.0], f"{source} forecast run {forecast_run_at.isoformat()}"
 
 
 def optimize_day(username: str, day: date, selection: list[dict], solar: list[float]) -> list[dict]:
@@ -74,9 +76,14 @@ def optimize_day(username: str, day: date, selection: list[dict], solar: list[fl
         return []
 
     # Reserve the home's usual non-shiftable load before optimizing appliance use.
+    usual_load = dummy.baseline_kwh(day)
+    if usual_load is None:
+        raise ForecastUnavailable("No consumption history yet; start the simulator.")
     solar_surplus = [max(production - baseline, 0.0)
-                     for production, baseline in zip(solar, dummy.BASELINE_KWH)]
-    problem = Problem(solar_surplus, machines)
+                     for production, baseline in zip(solar, usual_load)]
+    # Hours with equal surplus (often none) would all tie and the first, midnight,
+    # would win: a negligible weight on the raw sun breaks the tie towards daylight.
+    problem = Problem([spare + 1e-6 * sun for spare, sun in zip(solar_surplus, solar)], machines)
     solution = problem.heuristic_solution()
     if not solution.is_feasible():
         raise ScheduleUnavailable(f"The selected machines cannot all fit on {day.isoformat()}.")

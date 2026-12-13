@@ -1,16 +1,18 @@
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Avatar, Badge, Box, Button, Chip, Divider, Link, List, ListItem, ListItemAvatar, ListItemText,
-  Stack, Tab, Tabs, Typography,
+  Avatar, Badge, Box, Button, Chip, Divider, IconButton, Link, List, ListItem, ListItemAvatar,
+  ListItemText, Stack, Tab, Tabs, Typography,
 } from '@mui/material'
 import AutorenewIcon from '@mui/icons-material/Autorenew'
 import CheckIcon from '@mui/icons-material/Check'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
 import { api } from '../api/client.js'
 import DayChart from '../components/DayChart.jsx'
 import { ErrorAlert, Loading, PageHeader, Section } from '../components/common.jsx'
-import { hourLabel, kwh, longDate, percent, shortDate, weekday } from '../utils/format.js'
+import { addDays, hourLabel, kwh, longDate, percent, shortDate, weekday } from '../utils/format.js'
 import { weekTitle } from './WeekSelectionPage.jsx'
 
 const STATUS = {
@@ -96,7 +98,7 @@ function DayPanel({ date, weekStart }) {
   )
 }
 
-function WeekRecommendations({ days, today, recommendations, weekStart }) {
+function WeekRecommendations({ days, recommendations, weekStart }) {
   const queryClient = useQueryClient()
   const decide = useMutation({
     mutationFn: ({ id, decision }) => api.decide(id, decision),
@@ -125,7 +127,7 @@ function WeekRecommendations({ days, today, recommendations, weekStart }) {
                 {index > 0 && <Divider />}
                 <RecommendationItem
                   rec={rec}
-                  canDecide={date >= today}
+                  canDecide  // past days too: the consumption is simulated
                   busy={decide.isPending}
                   onDecide={(id, decision) => decide.mutate({ id, decision })}
                 />
@@ -142,7 +144,10 @@ function WeekRecommendations({ days, today, recommendations, weekStart }) {
 export default function WeekDecisionsPage() {
   const [params, setParams] = useSearchParams()
   const week = useQuery({ queryKey: ['week'], queryFn: api.currentWeek })
-  const weekStart = week.data?.week_start
+  const current = week.data?.week_start
+  // ?semana= shows an earlier week (its Monday); the current one otherwise.
+  const asked = params.get('semana')
+  const weekStart = current && asked && asked < current ? asked : current
   const recs = useQuery({
     queryKey: ['weekRecommendations', weekStart],
     queryFn: () => api.weekRecommendations(weekStart),
@@ -152,7 +157,9 @@ export default function WeekDecisionsPage() {
   if (week.error) return <ErrorAlert error={week.error} onRetry={week.refetch} />
   if (!week.data) return <Loading />
 
-  const { days, today } = week.data
+  const { today } = week.data
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+  const goToWeek = (start) => setParams(start === current ? {} : { semana: start })
   const requested = params.get('dia')
   const selected = days.includes(requested) ? requested : days.includes(today) ? today : days[0]
   const pendingOn = (d) => (recs.data ?? []).filter((r) => r.date === d && r.status === 'pending').length
@@ -160,12 +167,25 @@ export default function WeekDecisionsPage() {
   return (
     <>
       <PageHeader
-        title={weekTitle(week.data)}
-        action={<Button variant="outlined" component={RouterLink} to={`/previsoes?dia=${encodeURIComponent(selected)}`}>Alterar máquinas e dias</Button>}
+        title={weekTitle({ week_start: days[0], week_end: days[6] })}
+        action={
+          <Stack direction="row" spacing={1} alignItems="center">
+            <IconButton aria-label="Semana anterior" onClick={() => goToWeek(addDays(weekStart, -7))}>
+              <ChevronLeftIcon />
+            </IconButton>
+            <IconButton aria-label="Semana seguinte" disabled={weekStart === current}
+              onClick={() => goToWeek(addDays(weekStart, 7))}>
+              <ChevronRightIcon />
+            </IconButton>
+            {weekStart === current && (
+              <Button variant="outlined" component={RouterLink} to={`/previsoes?dia=${encodeURIComponent(selected)}`}>Alterar máquinas e dias</Button>
+            )}
+          </Stack>
+        }
       />
       <Tabs
         value={selected}
-        onChange={(_, value) => setParams({ dia: value })}
+        onChange={(_, value) => setParams(weekStart === current ? { dia: value } : { semana: weekStart, dia: value })}
         variant="scrollable"
         allowScrollButtonsMobile
         sx={{ mb: 2 }}
@@ -186,7 +206,7 @@ export default function WeekDecisionsPage() {
         ))}
       </Tabs>
       <DayPanel key={selected} date={selected} weekStart={weekStart} />
-      {recs.data && <WeekRecommendations days={days} today={today} recommendations={recs.data} weekStart={weekStart} />}
+      {recs.data && <WeekRecommendations days={days} recommendations={recs.data} weekStart={weekStart} />}
     </>
   )
 }
