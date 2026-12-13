@@ -2,11 +2,13 @@ import pandas as pd
 import psycopg
 import pytest
 
-from api.weather.solar_forecast import estimate_energy, insert_forecast, lead_days
+from api.weather.solar_forecast import estimate_energy
+from api.weather.store import insert_forecast
 
 from api.weather.tests.conftest import CONSTANTS, KWP
 
-RUN_AT = pd.Timestamp("2026-06-01 06:30", tz="UTC")
+# The day before the fixture day (2026-06-01), so every hour is 1 day ahead.
+RUN_AT = pd.Timestamp("2026-05-31 06:30", tz="UTC")
 
 
 @pytest.fixture
@@ -14,24 +16,16 @@ def forecast(weather):
     return estimate_energy(weather, KWP, CONSTANTS)
 
 
-def test_lead_days_is_zero_today_and_one_tomorrow():
-    times = pd.DatetimeIndex(
-        ["2026-06-01 23:00", "2026-06-02 00:00", "2026-06-03 12:00"], tz="UTC"
-    )
-
-    assert lead_days(times, RUN_AT).tolist() == [0, 1, 2]
-
-
 def test_insert_forecast_writes_one_row_per_hour(db_conn, forecast):
     rows = insert_forecast(db_conn, forecast, "demo", "physical-v1", RUN_AT)
 
-    count, first_lead, max_energy = db_conn.execute(
-        "SELECT count(*), min(lead_days), max(energy_kwh)"
+    count, leads, max_energy = db_conn.execute(
+        "SELECT count(*), array_agg(DISTINCT lead_days), max(energy_kwh)"
         " FROM solar_forecast WHERE user_id = 'demo'"
     ).fetchone()
     assert rows == 24
     assert count == 24
-    assert first_lead == 0
+    assert leads == [1]
     assert max_energy == pytest.approx(forecast["energy_kwh"].max())
 
 
@@ -69,16 +63,3 @@ def test_insert_forecast_can_save_a_replay(db_conn, forecast):
         "SELECT DISTINCT source FROM solar_forecast WHERE user_id = 'demo'"
     ).fetchall()
     assert sources == [("replay",)]
-
-
-def test_insert_forecast_saves_every_weather_column(db_conn, forecast):
-    forecast["cloud_cover"] = 40.0
-
-    insert_forecast(db_conn, forecast, "demo", "physical-v1", RUN_AT)
-
-    clouds, low = db_conn.execute(
-        "SELECT min(cloud_cover), count(cloud_cover_low)"
-        " FROM solar_forecast WHERE user_id = 'demo'"
-    ).fetchone()
-    assert clouds == 40.0
-    assert low == 0  # a column the forecast does not have is left NULL

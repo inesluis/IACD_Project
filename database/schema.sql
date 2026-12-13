@@ -19,47 +19,16 @@ CREATE TABLE IF NOT EXISTS solar_forecast (
 );
 
 -- 'live' for a run of solar_forecast.py, 'replay' for a past Sunday rebuilt
--- from Open-Meteo's previous runs by forecast_check.py --replay.
+-- from Open-Meteo's previous runs by forecast_check.py --replay (run at the
+-- Sunday's 00:00 UTC). A replay is read only when its week has no live run.
 ALTER TABLE solar_forecast ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'live';
 
--- The other forecast variables (configs/open_meteo.yaml, hourly). Nullable:
--- runs saved before these columns existed do not have them, and a replay has
--- no cloud_cover_low/mid/high (not in the Previous Runs API). solar_forecast.py
--- rejects a live forecast with any missing value.
-ALTER TABLE solar_forecast
-    ADD COLUMN IF NOT EXISTS relative_humidity_2m  double precision CHECK (relative_humidity_2m BETWEEN 0 AND 100),
+-- Databases created before 2026-12 may also have 20 nullable weather columns
+-- (humidity, other radiation, cloud cover, wind at height, precipitation)
+-- from when every Open-Meteo variable was saved. They are no longer written.
 
-    -- Radiation, mean over the preceding hour, W/m2 (global tilted is gti)
-    ADD COLUMN IF NOT EXISTS shortwave_radiation       double precision CHECK (shortwave_radiation >= 0),
-    ADD COLUMN IF NOT EXISTS direct_radiation          double precision CHECK (direct_radiation >= 0),
-    ADD COLUMN IF NOT EXISTS diffuse_radiation         double precision CHECK (diffuse_radiation >= 0),
-    ADD COLUMN IF NOT EXISTS direct_normal_irradiance  double precision CHECK (direct_normal_irradiance >= 0),
-    ADD COLUMN IF NOT EXISTS terrestrial_radiation     double precision CHECK (terrestrial_radiation >= 0),
-
-    -- Radiation, value at the hour, W/m2
-    ADD COLUMN IF NOT EXISTS shortwave_radiation_instant       double precision CHECK (shortwave_radiation_instant >= 0),
-    ADD COLUMN IF NOT EXISTS direct_radiation_instant          double precision CHECK (direct_radiation_instant >= 0),
-    ADD COLUMN IF NOT EXISTS diffuse_radiation_instant         double precision CHECK (diffuse_radiation_instant >= 0),
-    ADD COLUMN IF NOT EXISTS direct_normal_irradiance_instant  double precision CHECK (direct_normal_irradiance_instant >= 0),
-    ADD COLUMN IF NOT EXISTS global_tilted_irradiance_instant  double precision CHECK (global_tilted_irradiance_instant >= 0),
-    ADD COLUMN IF NOT EXISTS terrestrial_radiation_instant     double precision CHECK (terrestrial_radiation_instant >= 0),
-
-    -- Clouds, %
-    ADD COLUMN IF NOT EXISTS cloud_cover       double precision CHECK (cloud_cover BETWEEN 0 AND 100),
-    ADD COLUMN IF NOT EXISTS cloud_cover_low   double precision CHECK (cloud_cover_low BETWEEN 0 AND 100),
-    ADD COLUMN IF NOT EXISTS cloud_cover_mid   double precision CHECK (cloud_cover_mid BETWEEN 0 AND 100),
-    ADD COLUMN IF NOT EXISTS cloud_cover_high  double precision CHECK (cloud_cover_high BETWEEN 0 AND 100),
-
-    -- Wind, km/h (wind_speed_10m is above)
-    ADD COLUMN IF NOT EXISTS wind_speed_80m   double precision CHECK (wind_speed_80m >= 0),
-    ADD COLUMN IF NOT EXISTS wind_speed_100m  double precision CHECK (wind_speed_100m >= 0),
-    ADD COLUMN IF NOT EXISTS wind_speed_120m  double precision CHECK (wind_speed_120m >= 0),
-
-    -- Precipitation over the preceding hour, mm
-    ADD COLUMN IF NOT EXISTS precipitation  double precision CHECK (precipitation >= 0);
-
--- Hourly "produced" energy, simulated: the forecast in force x (1 + noise),
--- noise ~ N(0, 10%), >= 0 (see api/weather/forecast_check.py).
+-- Hourly "produced" energy: the panel model applied to the weather that
+-- happened (satellite irradiance; see api/weather/forecast_check.py).
 -- One row per installation and hour; a re-run overwrites it.
 CREATE TABLE IF NOT EXISTS solar_actual (
     user_id         text        NOT NULL,
@@ -69,7 +38,7 @@ CREATE TABLE IF NOT EXISTS solar_actual (
     wind_speed_10m  double precision NOT NULL,
     energy_kwh      double precision NOT NULL CHECK (energy_kwh >= 0),
     model_version   text        NOT NULL,
-    source          text        NOT NULL,   -- e.g. 'simulated-noise'
+    source          text        NOT NULL,   -- e.g. 'open-meteo-satellite'
     fetched_at      timestamptz NOT NULL,
     PRIMARY KEY (user_id, time)
 );

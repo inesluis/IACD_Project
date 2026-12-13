@@ -46,20 +46,18 @@ in `.env`. All timestamps are stored in UTC.
 Forecasts the hourly energy (kWh) each solar installation will produce, from
 the Open-Meteo weather forecast and a physical panel model.
 
-Each run fetches and saves 23 hourly weather variables (the `hourly` list in
-`api/weather/configs/open_meteo.yaml`): temperature, humidity, radiation (mean
-over the hour and instantaneous), cloud cover, wind at 10/80/100/120 m and
-precipitation. The panel model uses the irradiance on the panel plane (`gti`)
-and the temperature; the other variables are kept for later models.
+Each run fetches and saves 3 hourly weather variables (the `hourly` list in
+`api/weather/configs/open_meteo.yaml`): the irradiance on the panel plane
+(`gti`) and the temperature, which the panel model uses, and the wind at 10 m.
 
 The code is in `api/weather/solar_forecast.py`, in one section per stage:
 
 | Section | Function | What it does |
 |---|---|---|
-| Extract | `fetch_forecast` | fetch the hourly weather forecast from Open-Meteo |
+| Extract | `fetch_hourly` | fetch the hourly weather forecast from Open-Meteo |
 | Transform | `estimate_energy` | turn irradiance and temperature into energy (kWh) |
 | Validate | `validate` | sanity checks before saving |
-| Load | `insert_forecast` | save the forecast in the `solar_forecast` table |
+| Load | `insert_forecast` (in `store.py`, with the rest of the SQL) | save the forecast in the `solar_forecast` table |
 | Pipeline | `main` | run the stages for every installation |
 
 Run it from the repository root:
@@ -73,8 +71,8 @@ covers Wednesday to Sunday), in case the weather has changed.
 
 Every run is kept, identified by `forecast_run_at`. The column `lead_days`
 says how far ahead each hour is: 1 for the day after the run (D+1), and so
-on, up to 7. The column `source` is `live` for these runs and
-`replay` for past Sundays rebuilt by the forecast check (below).
+on, up to 7. The column `source` is `live` for these runs and `replay` for
+past Sundays rebuilt by the forecast check (below).
 
 ## Forecast check
 
@@ -88,26 +86,29 @@ recommendations. Run it the day after:
     python -m api.weather.forecast_check --replay 2026-10-11  # a past Sunday: whole week
 
 For each installation it saves what the panels "produced" in the table
-`solar_actual` (one row per hour; a re-run overwrites it) and draws
+`solar_actual` (one row per hour; a re-run overwrites it; run it after 02:00
+UTC, so the satellite has the last hour of the day) and draws
 `data/plots/<user_id>_<YYYY-MM-DD>_check.png` with both curves.
 
-- **"Produced"** is not metered, it is simulated: the forecast in force for each
-  hour times (1 + noise), with noise ~ N(0, 10%) drawn independently per hour
-  and the result never below 0 (`noise_std` in the `check` section of
-  `open_meteo.yaml`). The noise is seeded by installation and day, so checking
-  the same day again gives the same values. Irradiance (`gti`) gets the same
-  factor as the energy; temperature and wind are kept as forecast.
+- **"Produced"** is not metered: it is the panel model (the same formula and
+  constants as the forecast) applied to the weather that actually happened.
+  The irradiance is measured by satellite (Open-Meteo Satellite Radiation API,
+  model `satellite_radiation_seamless`, about an hour late); temperature and
+  wind come from the Open-Meteo archive (model values). So the two curves
+  differ only because the forecast weather differs from the real weather.
+  Without the `models` parameter the satellite API answers with model values,
+  not satellite data.
 - **No forecast in force** (no run from that Sunday to the day before, or one
   that does not cover the whole day): that installation fails with a
   message; nothing is filled in.
 - **`--replay`** shows a whole past week without waiting for it. It rebuilds
   the Sunday forecast from Open-Meteo's Previous Runs API: for the day Sunday + k
   it takes what the forecast said k days before. That is close to, but not
-  exactly, the run of that Sunday. It is saved with `source = 'replay'`,
-  replacing an earlier replay of the same Sunday; live runs are never touched.
-  The daily check prefers live runs when there are any. The
-  Previous Runs API has no cloud cover by height (low/mid/high), so a replay
-  leaves those columns NULL.
+  exactly, the run of that Sunday. It is saved with `source = 'replay'`
+  (run time: that Sunday 00:00 UTC), replacing an earlier replay of the same
+  Sunday; live runs are never touched. What was produced is saved as usual.
+  The daily check and the web API use a replay only when that week has no
+  live run.
 
 To plot tomorrow's forecast for each installation (fetched live, not read
 from the database):

@@ -21,7 +21,7 @@ GTI_DAY = [
 
 @pytest.fixture
 def weather():
-    """One day of hourly weather, shaped like the output of fetch_forecast."""
+    """One day of hourly weather, shaped like the output of fetch_hourly."""
     time = pd.date_range(
         "2026-06-01", periods=24, freq=pd.Timedelta(hours=1), tz="UTC", name="time"
     )
