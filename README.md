@@ -152,6 +152,20 @@ demo appliances, not the ones the client chose from the appliance catalogue,
 which is not connected yet. When it is, the history from 13 November has to be
 rebuilt with the client's appliances.
 
+## Monitoring
+
+    docker compose up -d db simulator prometheus grafana
+
+Grafana is at http://localhost:3000 (user `admin`, password `GRAFANA_PASSWORD`,
+by default `solarcast`). The screen "SolarCast - Monitorização da Plataforma" shows
+whether the API, the database and the simulator are running, how old the last
+consumption reading and solar forecast are, and the API's requests, errors and
+response time (95th percentile). It raises an alert when the simulator stops for
+3 minutes, when tomorrow has no solar forecast, or when the API is down.
+
+Prometheus reads the API at `/metrics` on port 8000 of this computer; the rest
+Grafana reads from the database. The files are in `monitoring/`.
+
 ## Appliance catalogue
 
 The catalogue of household appliances comes from EPREL, the EU energy label

@@ -1,0 +1,151 @@
+{
+ "apiVersion": 1,
+ "groups": [
+  {
+   "orgId": 1,
+   "name": "solarcast",
+   "folder": "SolarCast",
+   "interval": "30s",
+   "rules": [
+    {
+     "uid": "consumo-parado",
+     "title": "Telemetria de consumo em atraso",
+     "condition": "C",
+     "for": "0s",
+     "noDataState": "Alerting",
+     "execErrState": "Alerting",
+     "annotations": {
+      "summary": "Sem novas leituras de consumo há mais de 3 minutos."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "datasourceUid": "solarcast-db",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "model": {
+        "refId": "A",
+        "format": "table",
+        "rawQuery": true,
+        "rawSql": "SELECT coalesce(extract(epoch FROM now() - max(updated_at)), 86400)::float AS seconds FROM consumption_actual"
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            180
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "sem-previsao",
+     "title": "Previsão solar em falta",
+     "condition": "C",
+     "for": "0s",
+     "noDataState": "Alerting",
+     "execErrState": "Alerting",
+     "annotations": {
+      "summary": "Previsão solar de amanhã indisponível: a recolha meteorológica falhou ou não foi executada."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "datasourceUid": "solarcast-db",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "model": {
+        "refId": "A",
+        "format": "table",
+        "rawQuery": true,
+        "rawSql": "SELECT count(DISTINCT time)::float AS hours FROM solar_forecast, (SELECT (date_trunc('day', now() AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC' AS start) d WHERE time >= d.start AND time < d.start + interval '1 day'"
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "lt",
+           "params": [
+            23
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "uid": "backend-parado",
+     "title": "API indisponível",
+     "condition": "C",
+     "for": "0s",
+     "noDataState": "Alerting",
+     "execErrState": "Alerting",
+     "annotations": {
+      "summary": "O Prometheus não consegue contactar a API."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "datasourceUid": "prometheus",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "model": {
+        "refId": "A",
+        "expr": "up{job=\"backend\"}",
+        "legendFormat": "",
+        "instant": true
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "lt",
+           "params": [
+            1
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

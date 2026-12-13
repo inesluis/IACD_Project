@@ -20,7 +20,7 @@ import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from . import dummy, history as demo_history
+from . import dummy, history as demo_history, metrics
 from .optimizer import ForecastUnavailable, ScheduleUnavailable, optimize_day, solar_forecast_for_day
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="SolarCast API", version="0.1.0", lifespan=lifespan)
+metrics.install(app)
 
 
 # ---------------------------------------------------------------- auth

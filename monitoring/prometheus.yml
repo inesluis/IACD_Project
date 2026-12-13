@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # The API runs on the host (uvicorn), not in docker compose.
+  - job_name: backend
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
