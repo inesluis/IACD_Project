@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import os
 from datetime import date, datetime, time, timedelta, timezone
-
 import psycopg
 from dotenv import load_dotenv
-
-from Modelo.schedule_opt import Machine, Problem
-
+from modelo.schedule_opt import Machine, Problem
 from . import dummy
 
 

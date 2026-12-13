@@ -177,7 +177,7 @@ The web app has two parts:
 
 - `backend/`: the web API (FastAPI). Dashboard and history data still use demo
   values, and accounts, appliances, selections and decisions are kept in
-  memory. Weekly recommendations use the `Modelo` optimizer and saved
+  memory. Weekly recommendations use the `modelo` optimizer and saved
   `solar_forecast` rows in PostgreSQL. Recommendations are held in memory and
   are lost when the server stops.
 - `frontend/`: the screens from `docs/design/` (React + Vite, MUI components,

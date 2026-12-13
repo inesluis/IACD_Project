@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from Modelo.schedule_opt import Machine, Problem
+from modelo.schedule_opt import Machine, Problem
 
 
 def load_forecast(forecast_dir: Path, user_id: str) -> tuple[list[float], str]:
@@ -65,7 +65,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--forecast-dir", type=Path, default=Path(os.getenv("FORECAST_DIR", "data/forecasts")))
     parser.add_argument("--user-id", default=os.getenv("USER_ID", "demo_coimbra"))
-    parser.add_argument("--machines", type=Path, default=Path(os.getenv("MACHINE_CONFIG", "Modelo/machines.json")))
+    parser.add_argument("--machines", type=Path, default=Path(os.getenv("MACHINE_CONFIG", "modelo/machines.json")))
     args = parser.parse_args()
 
     production, source = load_forecast(args.forecast_dir, args.user_id)

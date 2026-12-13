@@ -2,11 +2,11 @@ services:
   modelo:
     build:
       context: .
-      dockerfile: Modelo/Dockerfile
+      dockerfile: modelo/Dockerfile
     environment:
       FORECAST_DIR: /data/forecasts
       USER_ID: ${USER_ID:-demo_coimbra}
-      MACHINE_CONFIG: /app/Modelo/machines.json
+      MACHINE_CONFIG: /app/modelo/machines.json
     volumes:
       - ./data/forecasts:/data/forecasts:ro
 
