@@ -37,9 +37,24 @@ Then start the database (from the repository root):
 
     docker compose up -d db
 
-The tables are defined in `database/schema.sql`. The pipelines create any table
+The tables are defined in `database/schema.sql`, and drawn as an ER model in
+`docs/architecture/database_er.drawio`. The pipelines create any table
 that is missing when they start, and read the connection from `DATABASE_URL`
 in `.env`. All timestamps are stored in UTC.
+
+| Tables | What they hold |
+|---|---|
+| `app_user`, `user_session`, `installation` | accounts, logged-in sessions and each user's solar panels |
+| `solar_forecast`, `solar_actual`, `consumption_actual` | energy hour by hour: forecast, produced and consumed |
+| `appliance_type`, `appliance_model`, `user_appliance` | appliance types, the EPREL catalogue and each user's appliances |
+| `appliance_selection`, `recommendation` | the days each appliance should run, and when (the optimizer's answer) |
+
+Every row of a user points to `app_user` (or to their `installation`), so a
+user must exist before anything is saved for them. The schema creates the demo
+account, `demo_coimbra` (log in with `demo` / `demo`), with the installation of
+`api/weather/configs/installations.yaml`. To save data for another user, add
+them to `app_user` and `installation` first. On a database created before
+December 2026, the foreign keys only check new rows.
 
 ## Solar production forecast
 

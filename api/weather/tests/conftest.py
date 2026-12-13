@@ -35,12 +35,18 @@ def weather():
     )
 
 
+# The users the database tests write for. The foreign keys need them in
+# app_user, and the solar tables also need an installation.
+TEST_USERS = ["demo", "test_user", "test_user_appliance"]
+
+
 @pytest.fixture
 def db_conn():
     """A database connection whose changes are all rolled back after the test.
 
     Skipped when TEST_DATABASE_URL is not set (in the environment or .env). The writes inside the test use
     their own transaction blocks, which become savepoints inside this one.
+    TEST_USERS exist, each with an installation, only inside that transaction.
     """
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
@@ -49,6 +55,21 @@ def db_conn():
     ensure_schema(conn)
     try:
         with conn.transaction(force_rollback=True):
+            add_test_users(conn)
             yield conn
     finally:
         conn.close()
+
+
+def add_test_users(conn):
+    for user_id in TEST_USERS:
+        conn.execute(
+            "INSERT INTO app_user (user_id, username, name, password_hash) "
+            "VALUES (%s, %s, %s, 'test') ON CONFLICT DO NOTHING",
+            (user_id, f"test:{user_id}", user_id),
+        )
+        conn.execute(
+            "INSERT INTO installation (user_id, latitude, longitude, tilt, azimuth, kwp) "
+            "VALUES (%s, 40.2, -8.42, 30, 0, %s) ON CONFLICT DO NOTHING",
+            (user_id, KWP),
+        )

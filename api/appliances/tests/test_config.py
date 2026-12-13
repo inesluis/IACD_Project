@@ -36,11 +36,26 @@ def test_schema_has_the_catalogue_columns(db_conn):
     )
 
 
+def test_appliance_type_table_has_the_types_of_the_config(db_conn, config):
+    rows = db_conn.execute("SELECT appliance_type FROM appliance_type").fetchall()
+    assert {row[0] for row in rows} == set(config["types"])
+
+
 def test_schema_rejects_an_unknown_appliance_type(db_conn):
-    with pytest.raises(psycopg.errors.CheckViolation):
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
         with db_conn.transaction():
             db_conn.execute(
                 "INSERT INTO user_appliance (user_id, appliance_type, input_brand, "
                 "input_model, match_kind, matched_at) "
-                "VALUES ('u', 'fridge', 'b', 'm', 'none', now())"
+                "VALUES ('test_user', 'fridge', 'b', 'm', 'none', now())"
+            )
+
+
+def test_schema_rejects_an_unknown_user(db_conn):
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        with db_conn.transaction():
+            db_conn.execute(
+                "INSERT INTO user_appliance (user_id, appliance_type, input_brand, "
+                "input_model, match_kind, matched_at) "
+                "VALUES ('nobody', 'ecra', 'b', 'm', 'none', now())"
             )
