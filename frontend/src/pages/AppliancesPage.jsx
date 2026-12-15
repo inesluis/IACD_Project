@@ -52,6 +52,7 @@ function ApplianceRow({ appliance }) {
       >
         {editing ? (
           <TextField fullWidth size="small" label="Nome da máquina" value={name}
+            slotProps={{ htmlInput: { maxLength: 80 } }}
             onChange={(event) => setName(event.target.value)} onKeyDown={(event) => {
               if (event.key === 'Enter' && name.trim() && !rename.isPending) rename.mutate()
               if (event.key === 'Escape') setEditing(false)

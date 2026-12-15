@@ -88,16 +88,24 @@ export default function ProfilePage() {
             <TariffForm current={me.data.tariff_eur_kwh} />
           </Section>
           <Section title="Instalação solar">
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' } }}>
-              <Field label="Latitude" value={me.data.installation.latitude} />
-              <Field label="Longitude" value={me.data.installation.longitude} />
-              <Field label="Potência" value={`${me.data.installation.kwp} kWp`} />
-              <Field label="Inclinação" value={`${me.data.installation.tilt}°`} />
-              <Field label="Orientação" value={azimuthLabel(me.data.installation.azimuth)} />
-            </Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-              Por agora a instalação é fixa e não se pode alterar.
-            </Typography>
+            {me.data.installation ? (
+              <>
+                <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' } }}>
+                  <Field label="Latitude" value={me.data.installation.latitude} />
+                  <Field label="Longitude" value={me.data.installation.longitude} />
+                  <Field label="Potência" value={`${me.data.installation.kwp} kWp`} />
+                  <Field label="Inclinação" value={`${me.data.installation.tilt}°`} />
+                  <Field label="Orientação" value={azimuthLabel(me.data.installation.azimuth)} />
+                </Box>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+                  Por agora a instalação é fixa e não se pode alterar.
+                </Typography>
+              </>
+            ) : (
+              <Typography color="text.secondary">
+                Esta conta ainda não tem uma instalação solar registada, por isso ainda não há previsões.
+              </Typography>
+            )}
           </Section>
         </>
       )}

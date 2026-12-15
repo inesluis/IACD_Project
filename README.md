@@ -153,20 +153,19 @@ apart, and gives no recommendation without that history. An accepted
 recommendation moves that machine from its usual hours to the recommended ones.
 
 When the API starts, the demo account gets recommendations already decided
-(accepted when they use some sun, rejected at 0% sun) from 13 November to the end of the current week, for every
-day with a saved solar forecast. To have a past week, rebuild its forecast with the
-Sunday that precedes it:
+(accepted when they use some sun, rejected at 0% sun) for every past day from
+13 November to yesterday that has a saved solar forecast, for the machines the
+home ran that day. They use the demo account's appliances and are saved in the
+database (`appliance_selection`, `recommendation`). A day that already has a
+selection or a recommendation is never changed, so restarting the API keeps
+every decision; days still to come are left for the client to plan. To have a
+past week, rebuild its forecast with the Sunday that precedes it, then restart
+the API:
 
     python -m api.weather.forecast_check --replay 2026-12-06
 
 Past days can also be accepted or rejected (the consumption is simulated), and
-the charts follow. These decisions are in memory: a restart of the API gives the
-automatic ones again.
-
-**Still to do:** these decisions are provisional. The recommendations use the
-demo appliances, not the ones the client chose from the appliance catalogue,
-which is not connected yet. When it is, the history from 13 November has to be
-rebuilt with the client's appliances.
+the charts follow.
 
 ## Monitoring
 
@@ -238,17 +237,32 @@ set (see `.env.example`). They roll back everything they write.
 
 The web app has two parts:
 
-- `backend/`: the web API (FastAPI). Dashboard and history data still use demo
-  values, and accounts, appliances, selections and decisions are kept in
-  memory. Weekly recommendations use the `modelo` optimizer and saved
-  `solar_forecast` rows in PostgreSQL. Recommendations are held in memory and
-  are lost when the server stops.
+- `backend/`: the web API (FastAPI). Everything a user saves is in
+  PostgreSQL: accounts, sessions, the profile (tariff, installation),
+  appliances, the days chosen for each appliance, the recommendations and the
+  decisions. `backend/app/db.py` opens one connection per request and
+  `backend/app/repo.py` holds the queries. Passwords are stored as scrypt
+  hashes and a session lasts 30 days. "New appliance" searches the EPREL
+  catalogue (`appliance_model`, see [Appliance catalogue](#appliance-catalogue)),
+  so download it first; an appliance's name is optional and, when not given,
+  the app shows the brand and model. At start-up the demo account gets a
+  washing machine, a dishwasher and a fridge from the catalogue if it has no
+  appliances. Saving the days of the week replaces only the days still to
+  come; asking for recommendations replaces those of every selected day still
+  to come, all or none (if one day has no forecast, nothing changes).
+  Recommendations use the `modelo` optimizer and saved `solar_forecast` rows,
+  and keep the `forecast_run_at` they used. The solar curve of past days and
+  the consumption still come from `backend/app/dummy.py` (demo values and the
+  simulated meter of the demo home). A new account has no
+  installation, so it gets no forecast or recommendations until one is added
+  to the `installation` table.
 - `frontend/`: the screens from `docs/design/` (React + Vite, MUI components,
   Recharts charts, TanStack Query for the API calls). Every API call goes
   through `frontend/src/api/client.js`. Forgot password is out of scope.
 
-The backend needs PostgreSQL and a saved solar forecast to generate weekly
-recommendations. Start the database and run the weather forecast pipeline first.
+The backend needs PostgreSQL even to log in: without it the API starts, but
+every endpoint answers 503. Weekly recommendations also need a saved solar
+forecast. Start the database and run the weather forecast pipeline first.
 
 Start the API (from the repository root):
 

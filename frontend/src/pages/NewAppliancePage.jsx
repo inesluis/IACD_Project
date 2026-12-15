@@ -68,9 +68,10 @@ export default function NewAppliancePage() {
                     <Button
                       variant="outlined"
                       size="small"
-                      loading={add.isPending && add.variables === m.registration_number}
+                      loading={add.isPending && add.variables?.registrationNumber === m.registration_number}
                       disabled={add.isPending}
-                      onClick={() => add.mutate({ registrationNumber: m.registration_number, name: names[m.registration_number]?.trim() || `${m.brand} ${m.model_identifier}` })}
+                      // No name typed: null, and the app shows the brand and model.
+                      onClick={() => add.mutate({ registrationNumber: m.registration_number, name: names[m.registration_number]?.trim() || null })}
                     >
                       Adicionar
                     </Button>
@@ -84,6 +85,7 @@ export default function NewAppliancePage() {
                       label="Nome da máquina"
                       placeholder={`${m.brand} ${m.model_identifier}`}
                       value={names[m.registration_number] ?? ''}
+                      slotProps={{ htmlInput: { maxLength: 80 } }}
                       onChange={(event) => setNames({ ...names, [m.registration_number]: event.target.value })}
                     />
                   </Stack>

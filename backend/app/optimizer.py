@@ -18,8 +18,12 @@ class ScheduleUnavailable(Exception):
     pass
 
 
-def solar_forecast_for_day(day: date, user_id: str) -> tuple[list[float], str]:
-    """Read the newest saved forecast that covers all 24 UTC hours of a day."""
+def solar_forecast_for_day(day: date, user_id: str) -> tuple[list[float], datetime]:
+    """Read the newest saved forecast that covers all 24 UTC hours of a day.
+
+    Returns the 24 hourly values (kWh) and the forecast_run_at of the run they
+    come from, which is saved with the recommendations made from them.
+    """
     load_dotenv()
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
@@ -51,11 +55,15 @@ def solar_forecast_for_day(day: date, user_id: str) -> tuple[list[float], str]:
         raise ForecastUnavailable(f"The saved solar forecast for {day.isoformat()} does not contain 24 consecutive UTC hours.")
     # A row's time is the END of its hour (database/schema.sql): the row of 12:00
     # is hour 11. Hour 23 would be the next day's 00:00 row, always dark here.
-    return [float(row[1]) for row in rows[1:]] + [0.0], f"{source} forecast run {forecast_run_at.isoformat()}"
+    return [float(row[1]) for row in rows[1:]] + [0.0], forecast_run_at
 
 
-def optimize_day(username: str, day: date, selection: list[dict], solar: list[float]) -> list[dict]:
-    """Return app-shaped recommendations for selected appliances on a day."""
+def optimize_day(user_appliances: dict[int, dict], day: date, selection: list[dict],
+                 solar: list[float]) -> list[dict]:
+    """Return app-shaped recommendations for selected appliances on a day.
+
+    ``user_appliances``: the user's appliances by id, as repo.list_appliances gives them.
+    """
     day_key = day.isoformat()
     selected = [
         item for item in selection
@@ -64,7 +72,7 @@ def optimize_day(username: str, day: date, selection: list[dict], solar: list[fl
     appliances = []
     machines = []
     for item in selected:
-        appliance = dummy.appliance_by_id(username, item["user_appliance_id"])
+        appliance = user_appliances.get(item["user_appliance_id"])
         if appliance is None or not appliance["schedulable"]:
             continue
         duration = max(1, (appliance["programme_minutes"] or 60) + 59) // 60
@@ -102,6 +110,8 @@ def optimize_day(username: str, day: date, selection: list[dict], solar: list[fl
             "letter": chr(ord("A") + index),
             "appliance": appliance["name"],
             "type_label": appliance["type_label"],
+            # Which simulated meter column this cycle replaces (dummy.consumption_kwh).
+            "appliance_type": appliance["appliance_type"],
             "start_hour": start_hour,
             "end_hour": start_hour + duration,
             "energy_kwh": round(energy, 3),

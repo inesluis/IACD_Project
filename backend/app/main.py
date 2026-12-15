@@ -1,10 +1,12 @@
 """SolarCast web API (Application Runtime: R-12 and R-13).
 
-For now every endpoint answers with dummy data from app/dummy.py. The paths
-and the JSON shapes are the ones the frontend uses, so the real version only
-has to change what happens inside each function.
+Everything a user saves is in PostgreSQL (repo.py): accounts, sessions, the
+profile, appliances, weekly selections, recommendations and decisions.
+app/dummy.py still gives the demo solar curve for past days and the hourly
+consumption of the demo home. The paths and the JSON shapes are the ones the
+frontend uses.
 
-Run from the repository root:
+Run from the repository root, with the database up (docker compose up -d db):
 
     uvicorn backend.app.main:app --reload
 
@@ -20,16 +22,23 @@ import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from . import dummy, history as demo_history, metrics
+from . import dummy, history as demo_history, metrics, repo
+from .db import connect_dict, get_conn, init_database
 from .optimizer import ForecastUnavailable, ScheduleUnavailable, optimize_day, solar_forecast_for_day
 
 @asynccontextmanager
 async def lifespan(_app):
     log = logging.getLogger("uvicorn.error")
     try:
-        log.info("Demo history: recommendations for %s day(s)", demo_history.seed())
-    except psycopg.Error as error:
-        log.warning("No demo history, the database failed: %s", error)
+        init_database()
+        with connect_dict() as conn:
+            added = demo_history.ensure_demo_appliances(conn, demo_history.DEMO_USER)
+            if added:
+                log.info("Demo account: %s appliance(s) added from the catalogue", added)
+            log.info("Demo history: recommendations for %s day(s)", demo_history.seed(conn))
+    except (ValueError, psycopg.Error) as error:
+        # The API still starts; every endpoint that needs the database answers 503.
+        log.warning("The database is not available: %s", error)
     yield
 
 
@@ -39,12 +48,16 @@ metrics.install(app)
 
 # ---------------------------------------------------------------- auth
 
-def current_user(authorization: str = Header(default="")) -> str:
-    token = authorization.removeprefix("Bearer ").strip()
-    username = dummy.TOKENS.get(token)
-    if username is None:
+def bearer_token(authorization: str = Header(default="")) -> str:
+    return authorization.removeprefix("Bearer ").strip()
+
+
+def current_user(token: str = Depends(bearer_token), conn=Depends(get_conn)) -> str:
+    """The user_id of the session in the Authorization header, or 401."""
+    user_id = repo.session_user(conn, token) if token else None
+    if user_id is None:
         raise HTTPException(401, "Sessão inválida ou expirada.")
-    return username
+    return user_id
 
 
 class LoginIn(BaseModel):
@@ -59,25 +72,26 @@ class SignupIn(BaseModel):
 
 
 @app.post("/api/auth/login")
-def login(body: LoginIn):
-    token = dummy.login(body.username, body.password)
-    if token is None:
+def login(body: LoginIn, conn=Depends(get_conn)):
+    user_id = repo.authenticate(conn, body.username, body.password)
+    if user_id is None:
         raise HTTPException(401, "Utilizador ou password errados.")
-    return {"token": token, "user": dummy.public_user(body.username)}
+    return {"token": repo.create_session(conn, user_id), "user": repo.public_user(conn, user_id)}
 
 
 @app.post("/api/auth/signup", status_code=201)
-def signup(body: SignupIn):
-    if body.username in dummy.USERS:
-        raise HTTPException(409, "Esse utilizador já existe.")
-    dummy.create_user(body.username, body.password, body.name)
-    token = dummy.login(body.username, body.password)
-    return {"token": token, "user": dummy.public_user(body.username)}
+def signup(body: SignupIn, conn=Depends(get_conn)):
+    try:
+        user_id = repo.create_user(conn, body.username, body.password, body.name)
+    except repo.UsernameTaken:
+        raise HTTPException(409, "Esse utilizador já existe.") from None
+    return {"token": repo.create_session(conn, user_id), "user": repo.public_user(conn, user_id)}
 
 
 @app.post("/api/auth/logout", status_code=204)
-def logout(authorization: str = Header(default="")):
-    dummy.TOKENS.pop(authorization.removeprefix("Bearer ").strip(), None)
+def logout(token: str = Depends(bearer_token), conn=Depends(get_conn)):
+    if token:
+        repo.delete_session(conn, token)
 
 
 # ---------------------------------------------------------------- profile
@@ -87,34 +101,44 @@ class ProfileIn(BaseModel):
 
 
 @app.get("/api/me")
-def me(username: str = Depends(current_user)):
-    return dummy.public_user(username)
+def me(user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    return repo.public_user(conn, user_id)
 
 
 @app.put("/api/me")
-def update_me(body: ProfileIn, username: str = Depends(current_user)):
-    dummy.USERS[username]["tariff_eur_kwh"] = body.tariff_eur_kwh
-    return dummy.public_user(username)
+def update_me(body: ProfileIn, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    repo.set_tariff(conn, user_id, body.tariff_eur_kwh)
+    return repo.public_user(conn, user_id)
 
 
 # ---------------------------------------------------------------- dashboard
 
+def accepted_by_day(conn, user_id: str, first_day: date, last_day: date) -> dict[date, list[dict]]:
+    """The user's accepted recommendations from ``first_day`` to ``last_day``, by day."""
+    by_day = {}
+    for rec in repo.get_recommendations(conn, user_id, first_day, last_day, status="accepted"):
+        by_day.setdefault(rec["date"], []).append(rec)
+    return by_day
+
+
 @app.get("/api/dashboard")
-def dashboard(username: str = Depends(current_user)):
+def dashboard(user_id: str = Depends(current_user), conn=Depends(get_conn)):
     hours = [(t.date(), t.hour) for t in dummy.last_hours(48)]
+    week_hours = [(t.date(), t.hour) for t in dummy.last_hours(24 * 7)]
+    accepted = accepted_by_day(conn, user_id, week_hours[0][0], week_hours[-1][0])
     series = []
     for day, hour in hours:
-        regular, scheduled = dummy.consumption_kwh(username, day)
+        regular, scheduled = dummy.consumption_kwh(user_id, day, accepted.get(day, []))
         series.append({
             "time": f"{day.isoformat()}T{hour:02d}:00:00Z",
             "consumption_kwh": round(regular[hour] + scheduled[hour], 3),
             "solar_kwh": dummy.solar_kwh(day)[hour],
         })
+    tariff = repo.tariff(conn, user_id)
     return {
-        "savings_last_24h_eur": dummy.savings_eur(username, hours[-24:]),
-        "savings_last_week_eur": dummy.savings_eur(
-            username, [(t.date(), t.hour) for t in dummy.last_hours(24 * 7)]),
-        "num_appliances": len(dummy.appliances_of(username)),
+        "savings_last_24h_eur": dummy.savings_eur(user_id, hours[-24:], tariff, accepted),
+        "savings_last_week_eur": dummy.savings_eur(user_id, week_hours, tariff, accepted),
+        "num_appliances": len(repo.list_appliances(conn, user_id)),
         "hourly": series,
     }
 
@@ -123,35 +147,37 @@ def dashboard(username: str = Depends(current_user)):
 
 class ApplianceIn(BaseModel):
     registration_number: int
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=80)   # None or blank: not named
 
 
 class ApplianceNameIn(BaseModel):
-    name: str
+    name: str = Field(max_length=80)
 
 
 @app.get("/api/appliances/search")
-def search_appliances(q: str = "", username: str = Depends(current_user)):
-    return dummy.search_catalogue(q)
+def search_appliances(q: str = "", user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    return repo.search_catalogue(conn, q)
 
 
 @app.get("/api/me/appliances")
-def my_appliances(username: str = Depends(current_user)):
-    return dummy.appliances_of(username)
+def my_appliances(user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    return repo.list_appliances(conn, user_id)
 
 
 @app.post("/api/me/appliances", status_code=201)
-def add_my_appliance(body: ApplianceIn, username: str = Depends(current_user)):
-    if dummy.find_model(body.registration_number) is None:
+def add_my_appliance(body: ApplianceIn, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    appliance = repo.add_appliance(conn, user_id, body.registration_number, body.name)
+    if appliance is None:
         raise HTTPException(404, "Modelo não encontrado no catálogo.")
-    return dummy.add_appliance(username, body.registration_number, body.name)
+    return appliance
 
 
 @app.put("/api/me/appliances/{appliance_id}")
-def rename_my_appliance(appliance_id: int, body: ApplianceNameIn, username: str = Depends(current_user)):
+def rename_my_appliance(appliance_id: int, body: ApplianceNameIn,
+                        user_id: str = Depends(current_user), conn=Depends(get_conn)):
     if not body.name.strip():
         raise HTTPException(400, "O nome da máquina não pode ficar vazio.")
-    appliance = dummy.rename_appliance(username, appliance_id, body.name)
+    appliance = repo.rename_appliance(conn, user_id, appliance_id, body.name)
     if appliance is None:
         raise HTTPException(404, "Máquina não encontrada.")
     return appliance
@@ -178,8 +204,13 @@ def _check_week(week_start: date) -> date:
     return week_start
 
 
+def appliances_by_id(conn, user_id: str) -> dict[int, dict]:
+    """The user's appliances by id, as optimize_day takes them."""
+    return {a["id"]: a for a in repo.list_appliances(conn, user_id)}
+
+
 @app.get("/api/weeks/current")
-def current_week(username: str = Depends(current_user)):
+def current_week(user_id: str = Depends(current_user)):
     today = dummy.today()
     start = dummy.week_start_of(today)
     return {
@@ -191,81 +222,95 @@ def current_week(username: str = Depends(current_user)):
 
 
 @app.get("/api/weeks/{week_start}/selection")
-def get_selection(week_start: date, username: str = Depends(current_user)):
-    return {"items": dummy.SELECTIONS.get((username, _check_week(week_start)), [])}
+def get_selection(week_start: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    week = dummy.week_days(_check_week(week_start))
+    return {"items": repo.get_selection(conn, user_id, week[0], week[-1])}
 
 
 @app.put("/api/weeks/{week_start}/selection")
-def put_selection(week_start: date, body: SelectionIn, username: str = Depends(current_user)):
+def put_selection(week_start: date, body: SelectionIn,
+                  user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    """Replace the selection of the days still to come; the days already past are kept."""
     week = dummy.week_days(_check_week(week_start))
+    today = dummy.today()
     items = []
     for item in body.items:
-        appliance = dummy.appliance_by_id(username, item.user_appliance_id)
+        appliance = repo.get_appliance(conn, user_id, item.user_appliance_id)
         if appliance is None or not appliance["schedulable"]:
             raise HTTPException(400, f"A máquina {item.user_appliance_id} não pode ser programada.")
         if any(d not in week for d in item.days):
             raise HTTPException(400, "Há dias fora desta semana.")
-        if any(d < dummy.today() for d in item.days):
+        if any(d < today for d in item.days):
             raise HTTPException(400, "Não se pode programar um dia que já passou.")
-        items.append({"user_appliance_id": item.user_appliance_id,
-                      "days": sorted({d.isoformat() for d in item.days})})
-    dummy.SELECTIONS[(username, week_start)] = items
-    return {"items": items}
+        items.append({"user_appliance_id": item.user_appliance_id, "days": sorted(set(item.days))})
+    if today <= week[-1]:
+        repo.set_selection(conn, user_id, max(today, week[0]), week[-1], items)
+    return {"items": repo.get_selection(conn, user_id, week[0], week[-1])}
+
+
+def recompute_day(conn, user_id: str, day: date, selection: list[dict], appliances: dict[int, dict]) -> None:
+    """Optimize ``day`` and save its recommendations (none if nothing is selected for it).
+
+    Raises HTTPException 503 without a solar forecast, 422 if the machines do not fit.
+    """
+    if not any(day.isoformat() in item["days"] for item in selection):
+        repo.replace_day_recommendations(conn, user_id, day, [])
+        return
+    try:
+        solar, forecast_run_at = solar_forecast_for_day(day, user_id)
+        recommendations = optimize_day(appliances, day, selection, solar)
+    except ForecastUnavailable as error:
+        raise HTTPException(503, str(error)) from error
+    except ScheduleUnavailable as error:
+        raise HTTPException(422, str(error)) from error
+    repo.replace_day_recommendations(conn, user_id, day, recommendations, forecast_run_at)
 
 
 @app.post("/api/weeks/{week_start}/recommendations")
-def make_recommendations(week_start: date, username: str = Depends(current_user)):
-    """Optimize each selected day using the saved solar forecast and user appliances."""
-    week_start = _check_week(week_start)
-    selection = dummy.SELECTIONS.get((username, week_start), [])
-    generated = {}
-    for day in dummy.week_days(week_start):
-        if day >= dummy.today():
-            day_selection = [item for item in selection if day.isoformat() in item["days"]]
-            if not day_selection:
-                generated[day] = []
-                continue
-            try:
-                solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
-                generated[day] = optimize_day(username, day, day_selection, solar)
-            except ForecastUnavailable as error:
-                raise HTTPException(503, str(error)) from error
-            except ScheduleUnavailable as error:
-                raise HTTPException(422, str(error)) from error
-    for day, recommendations in generated.items():
-        dummy.replace_day_recommendations(username, day, recommendations)
-    return week_recommendations(week_start, username)
+def make_recommendations(week_start: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    """Optimize each selected day still to come, with the saved solar forecast and the user's appliances.
+
+    All or nothing: if one day fails, no day of the week changes.
+    """
+    week = dummy.week_days(_check_week(week_start))
+    selection = repo.get_selection(conn, user_id, week[0], week[-1])
+    appliances = appliances_by_id(conn, user_id)
+    with conn.transaction():
+        for day in week:
+            if day >= dummy.today():
+                recompute_day(conn, user_id, day, selection, appliances)
+    return week_recommendations(week_start, user_id, conn)
 
 
 @app.get("/api/weeks/{week_start}/recommendations")
-def week_recommendations(week_start: date, username: str = Depends(current_user)):
-    return [dummy.public_recommendation(r)
-            for day in dummy.week_days(_check_week(week_start))
-            for r in dummy.recommendations_for(username, day)]
+def week_recommendations(week_start: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    week = dummy.week_days(_check_week(week_start))
+    return repo.get_recommendations(conn, user_id, week[0], week[-1])
 
 
 @app.post("/api/recommendations/{rec_id}/decision")
-def decide(rec_id: int, body: DecisionIn, username: str = Depends(current_user)):
-    rec = dummy.RECOMMENDATIONS.get(rec_id)
-    if rec is None or rec["username"] != username:
+def decide(rec_id: int, body: DecisionIn, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    rec = repo.decide(conn, user_id, rec_id, body.decision)
+    if rec is None:
         raise HTTPException(404, "Recomendação não encontrada.")
-    rec["status"] = body.decision
-    return dummy.public_recommendation(rec)
+    return rec
 
 
 # ---------------------------------------------------------------- daily view
 
 @app.get("/api/days/{day}")
-def day_view(day: date, username: str = Depends(current_user)):
+def day_view(day: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
     is_past = day < dummy.today()
+    recommendations = repo.get_recommendations(conn, user_id, day, day)
     consumed = None
     if is_past:
-        regular, scheduled = dummy.consumption_kwh(username, day)
+        accepted = [r for r in recommendations if r["status"] == "accepted"]
+        regular, scheduled = dummy.consumption_kwh(user_id, day, accepted)
         consumed = [round(r + s, 3) for r, s in zip(regular, scheduled)]
     solar = dummy.solar_kwh(day)
     if not is_past:
         try:
-            solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
+            solar, _run = solar_forecast_for_day(day, user_id)
         except ForecastUnavailable:
             # Keep the demo graph available before a forecast has been saved.
             pass
@@ -278,44 +323,34 @@ def day_view(day: date, username: str = Depends(current_user)):
              "consumed_kwh": consumed[h] if consumed else None}
             for h in range(24)
         ],
-        "recommendations": [dummy.public_recommendation(r) for r in dummy.recommendations_for(username, day)],
+        "recommendations": recommendations,
     }
 
 
 @app.post("/api/days/{day}/refresh")
-def refresh_day(day: date, username: str = Depends(current_user)):
+def refresh_day(day: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
     """Updates the forecast of a day still to come and recomputes its schedule."""
     if day < dummy.today():
         raise HTTPException(409, "Só se pode atualizar a previsão de hoje ou de dias futuros.")
-    selection = dummy.SELECTIONS.get((username, dummy.week_start_of(day)), [])
-    day_selection = [item for item in selection if day.isoformat() in item["days"]]
-    if not day_selection:
-        dummy.replace_day_recommendations(username, day, [])
-        return day_view(day, username)
-    try:
-        solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
-        recommendations = optimize_day(username, day, day_selection, solar)
-    except ForecastUnavailable as error:
-        raise HTTPException(503, str(error)) from error
-    except ScheduleUnavailable as error:
-        raise HTTPException(422, str(error)) from error
-    dummy.replace_day_recommendations(username, day, recommendations)
-    return day_view(day, username)
+    selection = repo.get_selection(conn, user_id, day, day)
+    recompute_day(conn, user_id, day, selection, appliances_by_id(conn, user_id))
+    return day_view(day, user_id, conn)
 
 
 # ---------------------------------------------------------------- history
 
 @app.get("/api/history")
-def history(start: date, end: date, username: str = Depends(current_user)):
+def history(start: date, end: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
     end = min(end, dummy.today() - timedelta(days=1))
     if start > end:
         return {"days": []}
     if (end - start).days > 62:
         raise HTTPException(400, "Escolhe um intervalo de no máximo 2 meses.")
+    accepted = accepted_by_day(conn, user_id, start, end)
     days = []
     day = start
     while day <= end:
-        regular, scheduled = dummy.consumption_kwh(username, day)
+        regular, scheduled = dummy.consumption_kwh(user_id, day, accepted.get(day, []))
         days.append({"date": day.isoformat(),
                      "regular_kwh": round(sum(regular), 2),
                      "scheduled_kwh": round(sum(scheduled), 2)})
@@ -324,8 +359,9 @@ def history(start: date, end: date, username: str = Depends(current_user)):
 
 
 @app.get("/api/history/{day}")
-def history_day(day: date, username: str = Depends(current_user)):
-    regular, scheduled = dummy.consumption_kwh(username, day)
+def history_day(day: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
+    accepted = accepted_by_day(conn, user_id, day, day).get(day, [])
+    regular, scheduled = dummy.consumption_kwh(user_id, day, accepted)
     return {"date": day.isoformat(),
             "hourly": [{"hour": h, "regular_kwh": regular[h], "scheduled_kwh": scheduled[h]}
                        for h in range(24)]}

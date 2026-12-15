@@ -3,13 +3,35 @@ from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 import pytest
+from psycopg.rows import dict_row
 
 from api.consumption import simulator
 from api.weather.tests.conftest import db_conn  # noqa: F401 (fixture)
-from backend.app import dummy, history as demo_history, main, optimizer
+from backend.app import dummy, history as demo_history, main, optimizer, repo
 from backend.app.optimizer import optimize_day
 
 DAY = date(2026, 12, 17)
+DEMO = dummy.INSTALLATION["user_id"]  # the demo account's user_id
+
+# One appliance as repo.list_appliances gives it (the database is not needed).
+WASHER = {"id": 1, "name": "Máquina de lavar", "type_label": "Máquina de lavar roupa",
+          "appliance_type": "maq_lavar", "schedulable": True,
+          "programme_minutes": 228, "energy_kwh_cycle": 0.48}
+
+
+@pytest.fixture
+def washer_owner(db_conn):
+    """test_user owning one washing machine (not matched to the catalogue).
+
+    Returns the connection, with rows as dicts like the web API's. Rolled back
+    after the test, like everything db_conn writes.
+    """
+    db_conn.row_factory = dict_row
+    db_conn.execute(
+        "INSERT INTO user_appliance (user_id, appliance_type, input_brand, input_model, "
+        "match_kind, matched_at) VALUES ('test_user', 'maq_lavar', 'Test', 'W1', 'none', now())"
+    )
+    return db_conn
 
 
 @pytest.fixture(scope="module")
@@ -61,10 +83,9 @@ def test_baseline_keeps_weekdays_and_weekends_apart(history, db_conn):
 
 def test_without_surplus_machines_still_go_to_the_sunny_hours(monkeypatch):
     monkeypatch.setattr(dummy, "baseline_kwh", lambda day: [10.0] * 24)  # no spare sun
-    appliance = next(a for a in dummy.appliances_of("demo") if a["appliance_type"] == "maq_lavar")
     solar = [0.0] * 9 + [1.0] * 8 + [0.0] * 7
-    selection = [{"user_appliance_id": appliance["id"], "days": [DAY.isoformat()]}]
-    rec = optimize_day("demo", DAY, selection, solar)[0]
+    selection = [{"user_appliance_id": WASHER["id"], "days": [DAY.isoformat()]}]
+    rec = optimize_day({WASHER["id"]: WASHER}, DAY, selection, solar)[0]
     assert 9 <= rec["start_hour"] and rec["end_hour"] <= 17 and rec["solar_share"] == 0.0
 
 
@@ -87,30 +108,31 @@ def test_forecast_row_time_is_the_end_of_its_hour(monkeypatch):
     assert solar[11] == 12.0 and solar[23] == 0.0 and len(solar) == 24
 
 
-def test_history_is_seeded_already_decided_and_past_days_can_change(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
-    monkeypatch.setattr(dummy, "RECOMMENDATIONS", {})
-    monkeypatch.setattr(dummy, "SELECTIONS", {})
+def test_history_is_seeded_already_decided_and_never_overwritten(monkeypatch, washer_owner):
+    conn = washer_owner
     monkeypatch.setattr(dummy, "baseline_kwh", lambda day: [0.3] * 24)
-    monkeypatch.setattr(demo_history, "solar_forecast_for_day", lambda day, user: ([1.0] * 24, ""))
-    assert demo_history.seed() > 0
-    recs = list(dummy.RECOMMENDATIONS.values())
+    monkeypatch.setattr(demo_history, "solar_forecast_for_day", lambda day, user: ([1.0] * 24, None))
+    assert demo_history.seed(conn, "test_user") > 0
+    yesterday = dummy.today() - timedelta(days=1)
+    recs = repo.get_recommendations(conn, "test_user", demo_history.START, dummy.today() + timedelta(days=7))
     assert {r["status"] for r in recs} == {"accepted"}  # all have sun
-    assert min(date.fromisoformat(r["date"]) for r in recs) >= demo_history.START
+    assert demo_history.START <= min(r["date"] for r in recs) and max(r["date"] for r in recs) <= yesterday
 
-    past = next(r for r in recs if date.fromisoformat(r["date"]) < dummy.today())
-    changed = main.decide(past["id"], main.DecisionIn(decision="rejected"), "demo")
+    # A past decision can still change, and running again changes nothing.
+    changed = main.decide(recs[0]["id"], main.DecisionIn(decision="rejected"), "test_user", conn)
     assert changed["status"] == "rejected"
+    assert demo_history.seed(conn, "test_user") == 0
+    again = repo.get_recommendations(conn, "test_user", recs[0]["date"], recs[0]["date"])
+    assert again[0]["status"] == "rejected"
 
 
-def test_recommendation_without_sun_is_never_accepted(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", "postgresql://unused")
-    monkeypatch.setattr(dummy, "RECOMMENDATIONS", {})
-    monkeypatch.setattr(dummy, "SELECTIONS", {})
+def test_recommendation_without_sun_is_never_accepted(monkeypatch, washer_owner):
+    conn = washer_owner
     monkeypatch.setattr(dummy, "baseline_kwh", lambda day: [10.0] * 24)  # no spare sun
-    monkeypatch.setattr(demo_history, "solar_forecast_for_day", lambda day, user: ([1.0] * 24, ""))
-    assert demo_history.seed() > 0
-    assert {r["status"] for r in dummy.RECOMMENDATIONS.values()} == {"rejected"}
+    monkeypatch.setattr(demo_history, "solar_forecast_for_day", lambda day, user: ([1.0] * 24, None))
+    assert demo_history.seed(conn, "test_user") > 0
+    recs = repo.get_recommendations(conn, "test_user", demo_history.START, dummy.today())
+    assert {r["status"] for r in recs} == {"rejected"}
 
 
 def test_accepted_recommendation_moves_the_machine(monkeypatch):
@@ -120,15 +142,11 @@ def test_accepted_recommendation_moves_the_machine(monkeypatch):
                 "loica_kwh": [0.0] * 24, "secar_kwh": [0.0] * 24}
     monkeypatch.setenv("DATABASE_URL", os.getenv("DATABASE_URL", "postgresql://unused"))
     monkeypatch.setattr(dummy, "_measured", lambda day, tick: measured)
-    monkeypatch.setattr(dummy, "RECOMMENDATIONS", {})
-    regular, scheduled = dummy.consumption_kwh("demo", DAY)
+    regular, scheduled = dummy.consumption_kwh(DEMO, DAY, [])
     assert (regular[20], sum(scheduled)) == (1.5, 0.0)  # usual hour, nothing scheduled
 
-    appliance = next(a for a in dummy.appliances_of("demo") if a["appliance_type"] == "maq_lavar")
-    dummy.RECOMMENDATIONS[1] = {
-        "username": "demo", "date": DAY.isoformat(), "status": "accepted",
-        "user_appliance_id": appliance["id"], "start_hour": 11, "end_hour": 13, "energy_kwh": 0.4,
-    }
-    regular, scheduled = dummy.consumption_kwh("demo", DAY)
+    accepted = {"date": DAY, "status": "accepted", "user_appliance_id": WASHER["id"],
+                "appliance_type": "maq_lavar", "start_hour": 11, "end_hour": 13, "energy_kwh": 0.4}
+    regular, scheduled = dummy.consumption_kwh(DEMO, DAY, [accepted])
     assert (regular[20], scheduled[20]) == (1.0, 0.0)
     assert scheduled[11:13] == [0.2, 0.2]
