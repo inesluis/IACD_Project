@@ -113,10 +113,31 @@ CREATE TABLE IF NOT EXISTS user_appliance (
         'aquecedor', 'lampada')),
     input_brand          text NOT NULL,        -- exactly what the user gave
     input_model          text NOT NULL,
+    name                 text,
     registration_number  bigint REFERENCES appliance_model,  -- null when nothing matched
     match_kind           text NOT NULL CHECK (match_kind IN ('exact', 'close', 'weak', 'none')),
     score                double precision CHECK (score BETWEEN 0 AND 1),
     quantity             smallint NOT NULL DEFAULT 1 CHECK (quantity >= 1),
     matched_at           timestamptz NOT NULL
 );
+ALTER TABLE user_appliance ADD COLUMN IF NOT EXISTS name text;
 CREATE INDEX IF NOT EXISTS user_appliance_user ON user_appliance (user_id);
+
+-- Optimizer output is user state: keep recommendations and decisions across API restarts.
+CREATE TABLE IF NOT EXISTS recommendation (
+    id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username            text NOT NULL,
+    date                date NOT NULL,
+    user_appliance_id   bigint NOT NULL,
+    letter              text NOT NULL,
+    appliance           text NOT NULL,
+    type_label          text NOT NULL,
+    start_hour          smallint NOT NULL CHECK (start_hour BETWEEN 0 AND 23),
+    end_hour            smallint NOT NULL CHECK (end_hour BETWEEN 1 AND 24 AND end_hour > start_hour),
+    energy_kwh          double precision NOT NULL CHECK (energy_kwh >= 0),
+    solar_share         double precision NOT NULL CHECK (solar_share BETWEEN 0 AND 1),
+    status              text NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')),
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (username, date, user_appliance_id)
+);
+CREATE INDEX IF NOT EXISTS recommendation_user_date ON recommendation (username, date);

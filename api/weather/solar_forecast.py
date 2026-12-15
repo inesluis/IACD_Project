@@ -111,6 +111,18 @@ def in_window(weather: pd.DataFrame, run_at: pd.Timestamp) -> pd.DataFrame:
     return weather[(weather.index >= first) & (weather.index <= last)]
 
 
+def live_forecast_window(run_at: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """Today's 00:00 UTC through the end of Sunday for a live daily update."""
+    _, last = forecast_window(run_at)
+    return run_at.normalize(), last
+
+
+def live_in_window(weather: pd.DataFrame, run_at: pd.Timestamp) -> pd.DataFrame:
+    """Keep today and the remaining days of the week for the daily live run."""
+    first, last = live_forecast_window(run_at)
+    return weather[(weather.index >= first) & (weather.index <= last)]
+
+
 def hourly_to_frame(hourly, variables):
     """Turn the hourly block of an Open-Meteo response into a DataFrame.
 
@@ -163,14 +175,19 @@ def estimate_energy(weather: pd.DataFrame, kwp: float, constants: dict) -> pd.Da
 # --- Validate: sanity checks on a forecast before it is saved ---------------
 
 
-def validate(forecast: pd.DataFrame, kwp: float, run_at: pd.Timestamp) -> None:
+def validate(
+    forecast: pd.DataFrame,
+    kwp: float,
+    run_at: pd.Timestamp,
+    include_today: bool = False,
+) -> None:
     """Raise ValueError describing the first problem found in ``forecast``.
 
     The forecast must cover exactly forecast_window(run_at).
     """
     check_values(forecast, kwp)
 
-    first, last = forecast_window(run_at)
+    first, last = live_forecast_window(run_at) if include_today else forecast_window(run_at)
     if forecast.index[0] != first or forecast.index[-1] != last:
         raise ValueError(
             f"the forecast does not cover {first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M} UTC"
@@ -287,11 +304,11 @@ def main():
         user_id = installation["user_id"]
         kwp = installation["kwp"]
         try:
-            # Today is fetched too (the API starts at 00:00 UTC today); in_window drops it.
+            # Include today's revised hourly forecast and the shrinking rest of the week.
             weather = fetch_forecast(client, config, installation, days_to_sunday(run_at) + 1)
-            weather = in_window(weather, run_at)
+            weather = live_in_window(weather, run_at)
             forecast = estimate_energy(weather, kwp, config["constants"])
-            validate(forecast, kwp, run_at)
+            validate(forecast, kwp, run_at, include_today=True)
             rows = insert_forecast(
                 conn, forecast, user_id, config["model_version"], run_at
             )

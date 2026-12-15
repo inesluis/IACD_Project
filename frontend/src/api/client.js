@@ -1,5 +1,6 @@
-// Every call to the backend goes through here. The paths match
-// backend/app/main.py; see http://localhost:8000/docs for the JSON shapes.
+// Every call to the backend goes through here. Machine search/add/rename calls
+// use the API, which stores the catalogue and user machines in PostgreSQL.
+// Paths match backend/app/main.py; see http://localhost:8000/docs for the JSON shapes.
 
 const TOKEN_KEY = 'solarcast.token'
 

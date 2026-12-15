@@ -259,11 +259,15 @@ def replace_day_recommendations(username, day, recommendations):
     for rec in recommendations_for(username, day):
         del RECOMMENDATIONS[rec["id"]]
     for recommendation in recommendations:
-        rec_id = _new_id("recommendation")
+        rec_id = recommendation.get("id")
+        if rec_id is None:
+            rec_id = _new_id("recommendation")
+        else:
+            _next_id["recommendation"] = max(_next_id["recommendation"], rec_id + 1)
         RECOMMENDATIONS[rec_id] = {
             "id": rec_id,
             "username": username,
-            **recommendation,
+            **{key: value for key, value in recommendation.items() if key != "id"},
         }
 
 

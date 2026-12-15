@@ -10,14 +10,16 @@ Run from the repository root:
 
 Interactive documentation: http://localhost:8000/docs
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from . import dummy
+from . import appliance_store
 from .optimizer import ForecastUnavailable, ScheduleUnavailable, optimize_day, solar_forecast_for_day
+from . import recommendations as recommendation_store
 
 app = FastAPI(title="SolarCast API", version="0.1.0")
 
@@ -86,6 +88,7 @@ def update_me(body: ProfileIn, username: str = Depends(current_user)):
 
 @app.get("/api/dashboard")
 def dashboard(username: str = Depends(current_user)):
+    machines = _user_machines(username)
     hours = [(t.date(), t.hour) for t in dummy.last_hours(48)]
     series = []
     for day, hour in hours:
@@ -99,12 +102,20 @@ def dashboard(username: str = Depends(current_user)):
         "savings_last_24h_eur": dummy.savings_eur(username, hours[-24:]),
         "savings_last_week_eur": dummy.savings_eur(
             username, [(t.date(), t.hour) for t in dummy.last_hours(24 * 7)]),
-        "num_appliances": len(dummy.appliances_of(username)),
+        "num_appliances": len(machines),
         "hourly": series,
     }
 
 
 # ---------------------------------------------------------------- appliances
+
+def _user_machines(username: str):
+    try:
+        machines = appliance_store.list_for_user(username)
+    except appliance_store.ApplianceStoreError as error:
+        raise HTTPException(503, str(error)) from error
+    dummy.USER_APPLIANCES[username] = machines
+    return machines
 
 class ApplianceIn(BaseModel):
     registration_number: int
@@ -117,28 +128,44 @@ class ApplianceNameIn(BaseModel):
 
 @app.get("/api/appliances/search")
 def search_appliances(q: str = "", username: str = Depends(current_user)):
-    return dummy.search_catalogue(q)
+    try:
+        return appliance_store.search(q)
+    except appliance_store.ApplianceStoreError as error:
+        raise HTTPException(503, str(error)) from error
 
 
 @app.get("/api/me/appliances")
 def my_appliances(username: str = Depends(current_user)):
-    return dummy.appliances_of(username)
+    return _user_machines(username)
 
 
 @app.post("/api/me/appliances", status_code=201)
 def add_my_appliance(body: ApplianceIn, username: str = Depends(current_user)):
-    if dummy.find_model(body.registration_number) is None:
+    _user_machines(username)
+    try:
+        appliance = appliance_store.add_for_user(username, body.registration_number, body.name)
+    except appliance_store.ApplianceStoreError as error:
+        raise HTTPException(503, str(error)) from error
+    if appliance is None:
         raise HTTPException(404, "Modelo não encontrado no catálogo.")
-    return dummy.add_appliance(username, body.registration_number, body.name)
+    dummy.USER_APPLIANCES[username].append(appliance)
+    return appliance
 
 
 @app.put("/api/me/appliances/{appliance_id}")
 def rename_my_appliance(appliance_id: int, body: ApplianceNameIn, username: str = Depends(current_user)):
     if not body.name.strip():
         raise HTTPException(400, "O nome da máquina não pode ficar vazio.")
-    appliance = dummy.rename_appliance(username, appliance_id, body.name)
+    _user_machines(username)
+    try:
+        appliance = appliance_store.rename_for_user(username, appliance_id, body.name)
+    except appliance_store.ApplianceStoreError as error:
+        raise HTTPException(503, str(error)) from error
     if appliance is None:
         raise HTTPException(404, "Máquina não encontrada.")
+    cached = dummy.appliance_by_id(username, appliance_id)
+    if cached is not None:
+        cached.update(appliance)
     return appliance
 
 
@@ -161,6 +188,62 @@ def _check_week(week_start: date) -> date:
     if week_start.weekday() != 0:
         raise HTTPException(400, "A semana começa à segunda-feira.")
     return week_start
+
+
+def _stored_recommendations(username: str, day: date):
+    try:
+        records = recommendation_store.for_day(username, day)
+    except recommendation_store.RecommendationStoreError as error:
+        raise HTTPException(503, str(error)) from error
+    # Keep the demo energy calculations in sync with persisted decisions.
+    for rec_id, rec in list(dummy.RECOMMENDATIONS.items()):
+        if rec["username"] == username and rec["date"] == day.isoformat():
+            del dummy.RECOMMENDATIONS[rec_id]
+    for rec in records:
+        dummy.RECOMMENDATIONS[rec["id"]] = rec
+    return records
+
+
+def _regenerate_day(username: str, day: date, day_selection: list[dict]):
+    """Refresh pending work and preserve already started or user-decided work."""
+    try:
+        existing = recommendation_store.for_day(username, day)
+    except recommendation_store.RecommendationStoreError as error:
+        raise HTTPException(503, str(error)) from error
+
+    current_hour = datetime.now(timezone.utc).hour if day == dummy.today() else 0
+    fixed = [
+        rec for rec in existing
+        if rec["status"] != "pending" or (day == dummy.today() and rec["start_hour"] < current_hour)
+    ]
+    fixed_ids = [rec["id"] for rec in fixed]
+    fixed_appliance_ids = {rec["user_appliance_id"] for rec in fixed}
+    remaining = [item for item in day_selection
+                 if item["user_appliance_id"] not in fixed_appliance_ids]
+
+    generated = []
+    if remaining:
+        try:
+            solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
+            generated = optimize_day(
+                username,
+                day,
+                day_selection,
+                solar,
+                fixed_recommendations=fixed,
+                earliest_hour=current_hour,
+            )
+        except ForecastUnavailable as error:
+            raise HTTPException(503, str(error)) from error
+        except ScheduleUnavailable as error:
+            raise HTTPException(422, str(error)) from error
+
+    try:
+        saved = recommendation_store.replace_day_remainder(username, day, generated, fixed_ids)
+    except recommendation_store.RecommendationStoreError as error:
+        raise HTTPException(503, str(error)) from error
+    dummy.replace_day_recommendations(username, day, saved)
+    return saved
 
 
 @app.get("/api/weeks/current")
@@ -200,25 +283,13 @@ def put_selection(week_start: date, body: SelectionIn, username: str = Depends(c
 
 @app.post("/api/weeks/{week_start}/recommendations")
 def make_recommendations(week_start: date, username: str = Depends(current_user)):
-    """Optimize each selected day using the saved solar forecast and user appliances."""
+    """Re-optimize pending machine runs using the latest saved solar forecasts."""
     week_start = _check_week(week_start)
     selection = dummy.SELECTIONS.get((username, week_start), [])
-    generated = {}
     for day in dummy.week_days(week_start):
         if day >= dummy.today():
             day_selection = [item for item in selection if day.isoformat() in item["days"]]
-            if not day_selection:
-                generated[day] = []
-                continue
-            try:
-                solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
-                generated[day] = optimize_day(username, day, day_selection, solar)
-            except ForecastUnavailable as error:
-                raise HTTPException(503, str(error)) from error
-            except ScheduleUnavailable as error:
-                raise HTTPException(422, str(error)) from error
-    for day, recommendations in generated.items():
-        dummy.replace_day_recommendations(username, day, recommendations)
+            _regenerate_day(username, day, day_selection)
     return week_recommendations(week_start, username)
 
 
@@ -226,17 +297,24 @@ def make_recommendations(week_start: date, username: str = Depends(current_user)
 def week_recommendations(week_start: date, username: str = Depends(current_user)):
     return [dummy.public_recommendation(r)
             for day in dummy.week_days(_check_week(week_start))
-            for r in dummy.recommendations_for(username, day)]
+            for r in _stored_recommendations(username, day)]
 
 
 @app.post("/api/recommendations/{rec_id}/decision")
 def decide(rec_id: int, body: DecisionIn, username: str = Depends(current_user)):
-    rec = dummy.RECOMMENDATIONS.get(rec_id)
-    if rec is None or rec["username"] != username:
+    try:
+        rec = recommendation_store.get(rec_id, username)
+    except recommendation_store.RecommendationStoreError as error:
+        raise HTTPException(503, str(error)) from error
+    if rec is None:
         raise HTTPException(404, "Recomendação não encontrada.")
     if date.fromisoformat(rec["date"]) < dummy.today():
         raise HTTPException(409, "Esse dia já passou.")
-    rec["status"] = body.decision
+    try:
+        rec = recommendation_store.set_decision(rec_id, username, body.decision)
+    except recommendation_store.RecommendationStoreError as error:
+        raise HTTPException(503, str(error)) from error
+    dummy.RECOMMENDATIONS[rec_id] = rec
     return dummy.public_recommendation(rec)
 
 
@@ -264,7 +342,7 @@ def day_view(day: date, username: str = Depends(current_user)):
              "consumed_kwh": consumed[h] if consumed else None}
             for h in range(24)
         ],
-        "recommendations": [dummy.public_recommendation(r) for r in dummy.recommendations_for(username, day)],
+        "recommendations": [dummy.public_recommendation(r) for r in _stored_recommendations(username, day)],
     }
 
 
@@ -275,17 +353,7 @@ def refresh_day(day: date, username: str = Depends(current_user)):
         raise HTTPException(409, "Só se pode atualizar a previsão de hoje ou de dias futuros.")
     selection = dummy.SELECTIONS.get((username, dummy.week_start_of(day)), [])
     day_selection = [item for item in selection if day.isoformat() in item["days"]]
-    if not day_selection:
-        dummy.replace_day_recommendations(username, day, [])
-        return day_view(day, username)
-    try:
-        solar, _source = solar_forecast_for_day(day, dummy.INSTALLATION["user_id"])
-        recommendations = optimize_day(username, day, day_selection, solar)
-    except ForecastUnavailable as error:
-        raise HTTPException(503, str(error)) from error
-    except ScheduleUnavailable as error:
-        raise HTTPException(422, str(error)) from error
-    dummy.replace_day_recommendations(username, day, recommendations)
+    _regenerate_day(username, day, day_selection)
     return day_view(day, username)
 
 

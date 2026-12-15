@@ -52,37 +52,57 @@ def solar_forecast_for_day(day: date, user_id: str) -> tuple[list[float], str]:
     return [float(row[1]) for row in rows], f"{source} forecast run {forecast_run_at.isoformat()}"
 
 
-def optimize_day(username: str, day: date, selection: list[dict], solar: list[float]) -> list[dict]:
+def optimize_day(
+    username: str,
+    day: date,
+    selection: list[dict],
+    solar: list[float],
+    fixed_recommendations: list[dict] | None = None,
+    earliest_hour: int = 0,
+) -> list[dict]:
     """Return app-shaped recommendations for selected appliances on a day."""
     day_key = day.isoformat()
-    selected = [
-        item for item in selection
-        if day_key in item["days"]
-    ]
+    fixed_recommendations = fixed_recommendations or []
+    fixed_ids = {rec["user_appliance_id"] for rec in fixed_recommendations}
+    selected = [(index, item) for index, item in enumerate(selection)
+                if day_key in item["days"] and item["user_appliance_id"] not in fixed_ids]
     appliances = []
     machines = []
-    for item in selected:
+    for selection_index, item in selected:
         appliance = dummy.appliance_by_id(username, item["user_appliance_id"])
         if appliance is None or not appliance["schedulable"]:
             continue
         duration = max(1, (appliance["programme_minutes"] or 60) + 59) // 60
         energy = float(appliance["energy_kwh_cycle"] or 1.0)
-        appliances.append((appliance, duration, energy))
+        appliances.append((selection_index, appliance, duration, energy))
         machines.append(Machine(energy / duration, duration))
 
     if not machines:
         return []
 
     # Reserve the home's usual non-shiftable load before optimizing appliance use.
-    solar_surplus = [max(production - baseline, 0.0)
-                     for production, baseline in zip(solar, dummy.BASELINE_KWH)]
-    problem = Problem(solar_surplus, machines)
+    fixed_load = [0.0] * 24
+    blocked_hours = set(range(max(0, min(earliest_hour, 24))))
+    for rec in fixed_recommendations:
+        start = rec["start_hour"]
+        end = rec["end_hour"]
+        duration = end - start
+        if duration <= 0:
+            continue
+        power = float(rec["energy_kwh"]) / duration
+        for hour in range(start, end):
+            fixed_load[hour] += power
+            blocked_hours.add(hour)
+
+    solar_surplus = [max(production - baseline - fixed_load[hour], 0.0)
+                     for hour, (production, baseline) in enumerate(zip(solar, dummy.BASELINE_KWH))]
+    problem = Problem(solar_surplus, machines, blocked_hours=blocked_hours)
     solution = problem.heuristic_solution()
     if not solution.is_feasible():
         raise ScheduleUnavailable(f"The selected machines cannot all fit on {day.isoformat()}.")
 
     recommendations = []
-    for index, (appliance, duration, energy) in enumerate(appliances):
+    for index, (selection_index, appliance, duration, energy) in enumerate(appliances):
         start_hour = solution.positions[index][0]
         power = machines[index].power
         covered = sum(
@@ -92,7 +112,7 @@ def optimize_day(username: str, day: date, selection: list[dict], solar: list[fl
         recommendations.append({
             "date": day_key,
             "user_appliance_id": appliance["id"],
-            "letter": chr(ord("A") + index),
+            "letter": chr(ord("A") + selection_index),
             "appliance": appliance["name"],
             "type_label": appliance["type_label"],
             "start_hour": start_hour,

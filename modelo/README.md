@@ -22,7 +22,11 @@ Edit `machines.json` to configure the standalone demo machine load: `power_kw`,
 appliances selected by the user in the app. It reads daily PV production from
 PostgreSQL's `solar_forecast` table, schedules each selected day with
 `modelo.schedule_opt`, and returns the existing recommendation JSON shape. The
-recommendations and user state remain in memory until the backend is restarted.
+recommendations and their accepted/rejected decisions are stored in PostgreSQL,
+so they remain available after the backend is restarted. Generating again uses
+the latest saved forecast and reallocates pending machines that have not started;
+started schedules and user-decided recommendations are kept. Other demo user
+state still lives in memory.
 
 Before generating recommendations in the app, configure `.env`, start the DB,
 and save a forecast:

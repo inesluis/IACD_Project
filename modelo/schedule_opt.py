@@ -76,7 +76,8 @@ class Solution:
         else:
             self.positions = positions
 
-        self.occupation = [0] * len(problem.productions)
+        self.occupation = [int(hour in problem.blocked_hours)
+                           for hour in range(len(problem.productions))]
         self.machines_count = [0 for _ in range(problem.machines_count)]
         self.cost = 0.0
 
@@ -152,10 +153,16 @@ class Solution:
 
 
 class Problem:
-    def __init__(self, productions: list[int | float], machines: list[Machine]):
+    def __init__(
+        self,
+        productions: list[int | float],
+        machines: list[Machine],
+        blocked_hours: set[int] | None = None,
+    ):
         self.machines = machines
         self.productions = productions
         self.machines_count = len(machines)
+        self.blocked_hours = set(blocked_hours or ())
         self._cached_construction_neighbourhood = None
 
     @property
@@ -284,7 +291,7 @@ class Problem:
         return self.all_solutions_no_collisions(
             0,
             [],
-            [False] * len(self.productions),
+            [hour in self.blocked_hours for hour in range(len(self.productions))],
             0.0,
             float("inf"),
             [],

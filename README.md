@@ -33,13 +33,14 @@ The first time, copy the example settings and change the password:
 
     copy .env.example .env
 
-Then start the database (from the repository root):
+Then start the database and daily solar forecast service (from the repository root):
 
-    docker compose up -d db
+    docker compose up -d db solar-forecast
 
 The tables are defined in `database/schema.sql`. The pipelines create any table
 that is missing when they start, and read the connection from `DATABASE_URL`
-in `.env`. All timestamps are stored in UTC.
+in `.env`. The forecast service runs once at startup and every day at 05:00 UTC,
+retrying hourly after a failure. All timestamps are stored in UTC.
 
 ## Solar production forecast
 
@@ -176,10 +177,11 @@ set (see `.env.example`). They roll back everything they write.
 The web app has two parts:
 
 - `backend/`: the web API (FastAPI). Dashboard and history data still use demo
-  values, and accounts, appliances, selections and decisions are kept in
-  memory. Weekly recommendations use the `modelo` optimizer and saved
-  `solar_forecast` rows in PostgreSQL. Recommendations are held in memory and
-  are lost when the server stops.
+  values, and accounts, selections and decisions are kept in memory. Appliance
+  searches and user machines use the PostgreSQL EPREL catalogue and
+  `user_appliance` table. Weekly recommendations use the `modelo` optimizer and
+  saved `solar_forecast` rows in PostgreSQL; recommendations and their decisions
+  are also stored in PostgreSQL.
 - `frontend/`: the screens from `docs/design/` (React + Vite, MUI components,
   Recharts charts, TanStack Query for the API calls). Every API call goes
   through `frontend/src/api/client.js`. Forgot password is out of scope.

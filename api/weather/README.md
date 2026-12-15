@@ -43,13 +43,13 @@ copy .env.example .env
 
 O `.env` guarda as credenciais da base de dados e **nunca vai para o Git** (está no `.gitignore`).
 
-**3. Ligar a base de dados** (precisa do Docker Desktop aberto):
+**3. Ligar a base de dados e a atualização diária** (precisa do Docker Desktop aberto):
 
 ```
-docker compose up -d db
+docker compose up -d db solar-forecast
 ```
 
-Para a desligar: `docker compose stop db`. Os dados ficam guardados no volume `pgdata` e não se perdem ao desligar.
+O serviço `solar-forecast` corre a previsão logo ao arrancar e depois todos os dias às 05:00 UTC. Se uma execução falhar, tenta novamente de hora a hora. Para parar apenas a atualização automática: `docker compose stop solar-forecast`. Os dados da base ficam guardados no volume `pgdata`.
 
 As tabelas são criadas automaticamente na primeira vez que um script corre, a partir de [database/schema.sql](../../database/schema.sql).
 
@@ -59,6 +59,7 @@ As tabelas são criadas automaticamente na primeira vez que um script corre, a p
 
 | O que quero fazer | Comando | Precisa da base de dados? |
 |---|---|---|
+| Atualizar automaticamente as previsões todos os dias | `docker compose up -d db solar-forecast` | Sim |
 | Prever a produção da semana (ao domingo) ou atualizá-la (noutro dia) | `python -m api.weather.solar_forecast` | Sim |
 | Ver o gráfico de amanhã | `python -m api.weather.plot_tomorrow` | Não |
 | Comparar previsão vs produzido de ontem | `python -m api.weather.forecast_check` | Sim |
@@ -145,14 +146,14 @@ As semanas vão de **segunda a domingo (UTC)**. O mesmo comando faz duas coisas,
 
 | Dia em que corre | Cobre | Para quê |
 |---|---|---|
-| domingo | **segunda 00:00 até ao domingo seguinte 23:00** (7 dias) | a previsão da semana |
-| outro dia | **do dia seguinte 00:00 até domingo 23:00** dessa semana | atualizar o resto da semana, caso o tempo tenha mudado |
+| domingo | **domingo 00:00 até ao domingo seguinte 23:00** (8 dias) | atualizar hoje e preparar a semana seguinte |
+| segunda a sábado | **hoje 00:00 até domingo 23:00** | atualizar hoje e o resto da semana com os dados mais recentes |
 
-Exemplos: uma execução na terça cobre quarta a domingo; uma no sábado cobre só o domingo. O próprio dia em que corre nunca é incluído.
+Exemplos: uma execução na terça cobre terça a domingo; uma no sábado cobre sábado e domingo.
 
-Pode correr-se quantas vezes se quiser. Cada execução fica guardada, e para cada dia vale a **mais recente feita antes desse dia** (ver [forecast_check.py](#forecast_checkpy--previsão-vs-produzido)).
+Pode correr-se quantas vezes se quiser. Cada execução fica guardada, e a aplicação usa a **execução mais recente que cobre o dia** (ver [forecast_check.py](#forecast_checkpy--previsão-vs-produzido)).
 
-A Open-Meteo começa sempre a previsão às 00:00 UTC de hoje. O script pede só os dias necessários (`days_to_sunday`), e a função `in_window` fica com as horas da janela (`forecast_window`).
+A Open-Meteo começa sempre a previsão às 00:00 UTC de hoje. O script guarda também uma nova previsão para o próprio dia, para que uma recomendação pedida depois da atualização diária possa usar os dados mais recentes.
 
 Os pedidos ficam em cache durante 1 hora (`.cache.sqlite`) e são repetidos até 5 vezes se a ligação falhar.
 
