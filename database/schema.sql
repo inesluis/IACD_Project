@@ -237,6 +237,10 @@ ALTER TABLE recommendation DROP CONSTRAINT IF EXISTS recommendation_status_check
 ALTER TABLE recommendation ADD CONSTRAINT recommendation_status_check
     CHECK (status IN ('pending', 'accepted', 'rejected', 'skipped'));
 
+-- The newest forecast the client answered about (keep or change the hours).
+-- forecast_run_at stays the run the hours came from.
+ALTER TABLE recommendation ADD COLUMN IF NOT EXISTS seen_forecast_run_at timestamptz;
+
 
 -- ============================================================ databases created before 2026-12
 

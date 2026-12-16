@@ -323,7 +323,7 @@ _RECOMMENDATION = """
                             || coalesce(m.model_identifier, u.input_model)) AS appliance,
            t.label AS type_label, u.appliance_type,
            r.start_hour, r.end_hour, r.energy_kwh, r.solar_share, r.status,
-           r.forecast_run_at
+           r.forecast_run_at, r.seen_forecast_run_at
     FROM recommendation r
     JOIN user_appliance u ON u.id = r.user_appliance_id
     JOIN appliance_type t ON t.appliance_type = u.appliance_type
@@ -382,12 +382,15 @@ def replace_day_recommendations(conn, user_id: str, day: date, recommendations: 
 def follow_forecast(conn, rec_id: int, forecast_run_at: datetime, new: dict | None = None) -> None:
     """Note that the newer forecast was seen; with ``new``, move the cycle to its hours.
 
+    Only then does forecast_run_at change: it is the run the hours came from.
+
     ``rec_id`` must be the user's (checked by the caller).
     """
-    conn.execute("UPDATE recommendation SET forecast_run_at = %s WHERE id = %s", (forecast_run_at, rec_id))
+    conn.execute("UPDATE recommendation SET seen_forecast_run_at = %s WHERE id = %s", (forecast_run_at, rec_id))
     if new:
-        conn.execute("UPDATE recommendation SET start_hour = %s, end_hour = %s, solar_share = %s WHERE id = %s",
-                     (new["start_hour"], new["end_hour"], new["solar_share"], rec_id))
+        conn.execute("UPDATE recommendation SET start_hour = %s, end_hour = %s, solar_share = %s, "
+                     "forecast_run_at = %s WHERE id = %s",
+                     (new["start_hour"], new["end_hour"], new["solar_share"], forecast_run_at, rec_id))
 
 
 def decide(conn, user_id: str, rec_id: int, status: str) -> dict | None:

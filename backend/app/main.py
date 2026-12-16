@@ -398,7 +398,8 @@ def suggestion(conn, user_id: str, day: date, recs: list[dict]) -> dict | None:
         solar, run_at = solar_forecast_for_day(day, user_id)
     except ForecastUnavailable:
         return None
-    if all(r["forecast_run_at"] and r["forecast_run_at"] >= run_at for r in open_recs):
+    seen = [r["seen_forecast_run_at"] or r["forecast_run_at"] for r in open_recs]
+    if all(at and at >= run_at for at in seen):
         return None
     open_ids = {r["user_appliance_id"] for r in open_recs}
     selection = [{"user_appliance_id": r["user_appliance_id"], "days": [day.isoformat()]} for r in recs]
