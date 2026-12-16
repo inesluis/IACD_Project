@@ -28,14 +28,54 @@ The frontend also needs Node.js (see [Web app](#web-app)).
 
 ## Database
 
-Forecasts are stored in PostgreSQL, run with Docker.
-The first time, copy the example settings and change the password:
+All the data is stored in PostgreSQL, which can run in two modes. The code is
+the same in both: only the connection settings in `.env` change.
+
+| Mode | Where the database is | Use it for |
+|---|---|---|
+| Shared (default) | Supabase: managed PostgreSQL 17, one database for the whole team | everyday work, Grafana, the demo |
+| Local | the `db` container (PostgreSQL 16, Docker volume `pgdata`), profile `local-db` | working offline, the tests, plan B for the demo |
+
+The first time, copy the example settings:
 
     copy .env.example .env
 
-Then start the database (from the repository root):
+**Shared database.** Fill in `DATABASE_URL` and the `GRAFANA_DB_*` lines with
+the Supabase *Session pooler* address (Supabase -> Connect, port 5432). Do not
+use the direct connection (IPv6 only) or the transaction pooler on port 6543
+(no prepared statements). The passwords are in the team's password manager:
+never put them in the repository or in a chat. Nothing has to be started; the
+pipelines, the web API and Grafana connect over the internet (SSL).
 
-    docker compose up -d db
+Since the three of us write to the same database:
+
+- The tests always use the local database (`TEST_DATABASE_URL`). A test keeps
+  its tables locked until it rolls back, which would block the others.
+- Schema changes are additive only (`ADD COLUMN IF NOT EXISTS`, new tables):
+  the first pipeline to start applies `schema.sql` for everyone. Agree on any
+  `DROP` or `RENAME` first.
+- Only one member runs the simulator (see
+  [Household consumption](#household-consumption-simulated)).
+- The free plan has no backups and pauses the project after a week without
+  activity (restore it in the Supabase dashboard). Make a backup every week,
+  kept out of git (`*.dump` is ignored):
+
+      docker run --rm --env-file .env -v "${PWD}:/w" postgres:17 sh -c 'pg_dump "$DATABASE_URL" -Fc --no-owner --no-privileges -f /w/solarcast.dump'
+
+**Local database.** In `.env`, set `DATABASE_URL` to `localhost`, uncomment
+`COMPOSE_DATABASE_URL` and comment out the `GRAFANA_DB_*` lines (see
+`.env.example`). Then start the database (from the repository root):
+
+    docker compose --profile local-db up -d db
+
+Commands for this container (`exec`, `logs`, `down`) also need
+`--profile local-db`. To load a backup of the shared database into it (plan B
+for the demo), with the PostgreSQL 17 client:
+
+    docker run --rm -e PGPASSWORD=solarcast --add-host=host.docker.internal:host-gateway -v "${PWD}:/w" postgres:17 pg_restore -h host.docker.internal -U solarcast -d solarcast --clean --if-exists --no-owner --no-privileges /w/solarcast.dump
+
+An error about `transaction_timeout` can be ignored (the local server is
+PostgreSQL 16, the backup comes from 17).
 
 The tables are defined in `database/schema.sql`, and drawn as an ER model in
 `docs/architecture/database_er.drawio`. The pipelines create any table
@@ -140,9 +180,14 @@ follows the Open-Meteo convention, not compass degrees: 0 = south, -90 = east,
 There is no smart meter, so `api/consumption/simulator.py` writes the home's
 hourly consumption into `consumption_actual`. Each day copies a real day of the
 profile `Perfil_2_Escritorio` (`data/baseline/`) with the same month and
-weekday, with +-5% noise on the base load. Start it with the database:
+weekday, with +-5% noise on the base load. It is in the compose profile
+`simulator`. With the shared database only one member runs it:
 
-    docker compose up -d --build db simulator
+    docker compose --profile simulator up -d --build simulator
+
+With the local database, start it with the database:
+
+    docker compose --profile local-db --profile simulator up -d --build db simulator
 
 It fills the last 30 days, then updates the running hour every minute. After a
 stop it fills the gap. Nothing is written for the future.
@@ -169,7 +214,19 @@ the charts follow.
 
 ## Monitoring
 
-    docker compose up -d db simulator prometheus grafana
+With the shared database (Supabase):
+
+    docker compose up -d prometheus grafana
+
+With the local database:
+
+    docker compose --profile local-db --profile simulator up -d db simulator prometheus grafana
+
+Grafana reads the database with the `GRAFANA_DB_*` settings of `.env`: on
+Supabase, the read-only user `grafana_ro` over SSL; without them, the local
+`db` container. Every member can run their own Grafana on the shared database
+and sees the same data. The simulator panel shows it running as long as one
+member runs it.
 
 Grafana is at http://localhost:3000 (user `admin`, password `GRAFANA_PASSWORD`,
 by default `solarcast`). The screen "SolarCast - Monitorização da Plataforma" shows
@@ -231,7 +288,9 @@ From the repository root:
     python -m pytest api/weather/tests api/appliances/tests api/consumption/tests
 
 The tests that need the database are skipped unless `TEST_DATABASE_URL` is
-set (see `.env.example`). They roll back everything they write.
+set (see `.env.example`). They roll back everything they write. Point it at
+the local database (`docker compose --profile local-db up -d db`), never at
+the shared one.
 
 ## Web app
 

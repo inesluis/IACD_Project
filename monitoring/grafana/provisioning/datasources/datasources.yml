@@ -4,13 +4,15 @@ datasources:
     uid: prometheus
     type: prometheus
     url: http://prometheus:9090
+  # The GRAFANA_DB_* variables come from docker-compose.yml: the local db by
+  # default, or the shared Supabase database when they are set in .env.
   - name: SolarCast DB
     uid: solarcast-db
     type: grafana-postgresql-datasource
-    url: db:5432
-    user: $POSTGRES_USER
+    url: ${GRAFANA_DB_HOST}:${GRAFANA_DB_PORT}
+    user: ${GRAFANA_DB_USER}
     secureJsonData:
-      password: $POSTGRES_PASSWORD
+      password: ${GRAFANA_DB_PASSWORD}
     jsonData:
-      database: $POSTGRES_DB
-      sslmode: disable
+      database: ${GRAFANA_DB_NAME}
+      sslmode: ${GRAFANA_DB_SSLMODE}

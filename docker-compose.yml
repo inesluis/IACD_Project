@@ -11,15 +11,22 @@ services:
       - ./data/forecasts:/data/forecasts:ro
 
   # Simulated smart meter: fills the history, then writes every minute.
+  # Profile "simulator": with the shared database (Supabase) only ONE member
+  # runs it, with: docker compose --profile simulator up -d simulator
   simulator:
+    profiles: ["simulator"]
     build:
       context: .
       dockerfile: api/consumption/Dockerfile
     restart: unless-stopped
     depends_on:
-      - db
+      db:
+        condition: service_started
+        required: false   # the local db only exists with the "local-db" profile
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-solarcast}:${POSTGRES_PASSWORD:-solarcast}@db:5432/${POSTGRES_DB:-solarcast}
+      # Shared database: the same DATABASE_URL as the host. Local database:
+      # set COMPOSE_DATABASE_URL in .env to the db:5432 address (see .env.example).
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-${DATABASE_URL}}
       USER_ID: ${USER_ID:-demo_coimbra}
 
   # Monitoring of the platform: http://localhost:3000 (admin / GRAFANA_PASSWORD).
@@ -37,21 +44,33 @@ services:
     image: grafana/grafana:11.3.0
     restart: unless-stopped
     depends_on:
-      - db
-      - prometheus
+      db:
+        condition: service_started
+        required: false   # the local db only exists with the "local-db" profile
+      prometheus:
+        condition: service_started
     ports:
       - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-solarcast}
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/solarcast.json
-      POSTGRES_USER: ${POSTGRES_USER:-solarcast}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solarcast}
-      POSTGRES_DB: ${POSTGRES_DB:-solarcast}
+      # Read by provisioning/datasources/datasources.yml. The defaults are the
+      # local db; for Supabase set them in .env (read-only user grafana_ro).
+      GRAFANA_DB_HOST: ${GRAFANA_DB_HOST:-db}
+      GRAFANA_DB_PORT: ${GRAFANA_DB_PORT:-5432}
+      GRAFANA_DB_USER: ${GRAFANA_DB_USER:-${POSTGRES_USER:-solarcast}}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-${POSTGRES_PASSWORD:-solarcast}}
+      GRAFANA_DB_NAME: ${GRAFANA_DB_NAME:-${POSTGRES_DB:-solarcast}}
+      GRAFANA_DB_SSLMODE: ${GRAFANA_DB_SSLMODE:-disable}
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
+  # Local database, only with the "local-db" profile: offline work, the tests
+  # (TEST_DATABASE_URL) and plan B for the demo. The shared one is in Supabase.
+  #   docker compose --profile local-db up -d db
   db:
+    profiles: ["local-db"]
     image: postgres:16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-solarcast}

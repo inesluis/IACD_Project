@@ -3,6 +3,8 @@
 .env
 .env.*
 !.env.example
+# Database backups (pg_dump): they hold password hashes and sessions.
+*.dump
 
 # ---------------------------------------------------------------- Python
 .venv/
