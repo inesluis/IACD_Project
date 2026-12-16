@@ -21,24 +21,28 @@ function lettersFor(appliances, days) {
   return Object.fromEntries(chosen.map((a, i) => [a.id, String.fromCharCode(65 + i)]))
 }
 
-function SelectionEditor({ week, appliances, initial }) {
+function SelectionEditor({ week, appliances, initial, skipped }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const returnDay = week.days.includes(params.get('dia')) ? params.get('dia') : null
   const queryClient = useQueryClient()
   const isPast = (day) => day < week.today
+  // Days already past stay marked (and locked); only the others are sent.
   const [days, setDays] = useState(() =>
     Object.fromEntries(appliances.map((a) => [
       a.id,
-      (initial.find((i) => i.user_appliance_id === a.id)?.days ?? []).filter((d) => !isPast(d)),
+      initial.find((i) => i.user_appliance_id === a.id)?.days ?? [],
     ])),
   )
   const letters = lettersFor(appliances, days)
-  const chosen = appliances.filter((a) => letters[a.id])
+  // A day the machine was not used does not count towards the weekly limit.
+  const uses = (id) => days[id].filter((d) => !skipped.has(`${id}:${d}`)).length
+  const chosen = appliances.filter((a) => days[a.id].some((d) => !isPast(d)))
 
   const recommend = useMutation({
     mutationFn: async () => {
-      await api.saveSelection(week.week_start, chosen.map((a) => ({ user_appliance_id: a.id, days: days[a.id] })))
+      await api.saveSelection(week.week_start,
+        chosen.map((a) => ({ user_appliance_id: a.id, days: days[a.id].filter((d) => !isPast(d)) })))
       return api.makeRecommendations(week.week_start)
     },
     onSuccess: () => {
@@ -80,7 +84,10 @@ function SelectionEditor({ week, appliances, initial }) {
                 </Avatar>
                 <Box>
                   <Typography fontWeight={600}>{a.name || `${a.brand} ${a.model_identifier}`}</Typography>
-                  <Typography variant="body2" color="text.secondary">{a.type_label}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {a.type_label}
+                    {a.uses_per_week && ` · ${uses(a.id)} de ${a.uses_per_week} vezes esta semana`}
+                  </Typography>
                 </Box>
               </Stack>
               <ToggleButtonGroup
@@ -92,7 +99,9 @@ function SelectionEditor({ week, appliances, initial }) {
                 aria-label={`Dias para ${a.name || `${a.brand} ${a.model_identifier}`}`}
               >
                 {week.days.map((d) => (
-                  <ToggleButton key={d} value={d} disabled={isPast(d)} sx={{ flexDirection: 'column', px: 1.5, lineHeight: 1.2 }}>
+                  <ToggleButton key={d} value={d}
+                    disabled={isPast(d) || (!days[a.id].includes(d) && uses(a.id) >= (a.uses_per_week ?? 7))}
+                    sx={{ flexDirection: 'column', px: 1.5, lineHeight: 1.2 }}>
                     <span>{weekday(d)}</span>
                     <Typography variant="caption" component="span">{shortDate(d)}</Typography>
                   </ToggleButton>
@@ -119,9 +128,15 @@ export default function WeekSelectionPage() {
     enabled: Boolean(weekStart),
   })
 
-  const error = week.error || appliances.error || selection.error
-  if (error) return <ErrorAlert error={error} onRetry={() => { week.refetch(); appliances.refetch(); selection.refetch() }} />
-  if (!week.data || !appliances.data || !selection.data) return <Loading />
+  const recs = useQuery({
+    queryKey: ['weekRecommendations', weekStart],
+    queryFn: () => api.weekRecommendations(weekStart),
+    enabled: Boolean(weekStart),
+  })
+
+  const error = week.error || appliances.error || selection.error || recs.error
+  if (error) return <ErrorAlert error={error} onRetry={() => { week.refetch(); appliances.refetch(); selection.refetch(); recs.refetch() }} />
+  if (!week.data || !appliances.data || !selection.data || !recs.data) return <Loading />
 
   const schedulable = appliances.data.filter((a) => a.schedulable)
   if (schedulable.length === 0) {
@@ -137,5 +152,6 @@ export default function WeekSelectionPage() {
       </>
     )
   }
-  return <SelectionEditor week={week.data} appliances={schedulable} initial={selection.data.items} />
+  const skipped = new Set(recs.data.filter((r) => r.status === 'skipped').map((r) => `${r.user_appliance_id}:${r.date}`))
+  return <SelectionEditor week={week.data} appliances={schedulable} initial={selection.data.items} skipped={skipped} />
 }

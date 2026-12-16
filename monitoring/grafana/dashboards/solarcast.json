@@ -571,6 +571,245 @@
     }
    },
    "id": 13
+  },
+  {
+   "id": 17,
+   "type": "row",
+   "title": "Energia e Recomendações",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 34,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 18,
+   "type": "timeseries",
+   "title": "Energia Solar Aproveitada por Dia",
+   "description": "Estimativa: consumo simulado e sol calculado a partir do satélite. Até ontem.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "solarcast-db"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 18,
+    "h": 9
+   },
+   "timeFrom": "46d",
+   "fieldConfig": {
+    "defaults": {
+     "unit": "kwatth",
+     "min": 0,
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "showPoints": "always",
+      "pointSize": 5
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sem recomendações"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#6b6b6b"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Com recomendações"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#008300"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "solarcast-db"
+     },
+     "format": "time_series",
+     "rawQuery": true,
+     "rawSql": "WITH cycles AS (\n  SELECT r.day, u.appliance_type AS type, r.status, r.start_hour AS rec_start,\n         r.end_hour - r.start_hour AS dur, r.energy_kwh,\n         least(CASE u.appliance_type WHEN 'maq_loica' THEN 20 WHEN 'maq_secar' THEN 7 ELSE 18 END,\n               24 - (r.end_hour - r.start_hour)) AS usual\n  FROM recommendation r JOIN user_appliance u ON u.id = r.user_appliance_id\n  WHERE u.user_id = 'demo_coimbra'\n), meter AS (\n  SELECT h.start::date AS day, extract(hour FROM h.start)::int AS hour, coalesce(s.energy_kwh, 0) AS sun,\n         h.base_kwh\n         + CASE WHEN EXISTS (SELECT 1 FROM cycles c WHERE c.day = h.start::date\n                             AND c.type IN ('maq_lavar', 'maq_lavar_secar')) THEN 0 ELSE h.lavar_kwh END\n         + CASE WHEN EXISTS (SELECT 1 FROM cycles c WHERE c.day = h.start::date\n                             AND c.type = 'maq_loica') THEN 0 ELSE h.loica_kwh END\n         + CASE WHEN EXISTS (SELECT 1 FROM cycles c WHERE c.day = h.start::date\n                             AND c.type IN ('maq_secar', 'maq_lavar_secar')) THEN 0 ELSE h.secar_kwh END AS other\n  FROM (SELECT *, (time - interval '1 hour') AT TIME ZONE 'UTC' AS start\n        FROM consumption_actual WHERE user_id = 'demo_coimbra') h\n  LEFT JOIN solar_actual s ON s.user_id = h.user_id AND s.time = h.time\n  WHERE h.start < date_trunc('day', now() AT TIME ZONE 'UTC')\n), per_hour AS (\n  SELECT m.day, m.sun,\n         m.other + coalesce(sum(c.energy_kwh / c.dur) FILTER (WHERE\n           c.status <> 'skipped' AND m.hour >= CASE WHEN c.status = 'accepted' THEN c.rec_start ELSE c.usual END\n           AND m.hour < CASE WHEN c.status = 'accepted' THEN c.rec_start ELSE c.usual END + c.dur), 0) AS with_rec,\n         m.other + coalesce(sum(c.energy_kwh / c.dur) FILTER (WHERE\n           c.status <> 'skipped' AND m.hour >= c.usual AND m.hour < c.usual + c.dur), 0) AS without_rec\n  FROM meter m LEFT JOIN cycles c ON c.day = m.day\n  GROUP BY m.day, m.hour, m.sun, m.other\n)\nSELECT day::timestamp AT TIME ZONE 'UTC' AS time,\n       sum(least(sun, without_rec)) AS \"Sem recomendações\",\n       sum(least(sun, with_rec)) AS \"Com recomendações\"\nFROM per_hour GROUP BY day ORDER BY day"
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "type": "stat",
+   "title": "Ganho com as Recomendações",
+   "description": "Energia solar a mais aproveitada desde 1 de dezembro.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "solarcast-db"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 35,
+    "w": 6,
+    "h": 9
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "kwatth",
+     "decimals": 1,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "#008300"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "graphMode": "none"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "solarcast-db"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "WITH cycles AS (\n  SELECT r.day, u.appliance_type AS type, r.status, r.start_hour AS rec_start,\n         r.end_hour - r.start_hour AS dur, r.energy_kwh,\n         least(CASE u.appliance_type WHEN 'maq_loica' THEN 20 WHEN 'maq_secar' THEN 7 ELSE 18 END,\n               24 - (r.end_hour - r.start_hour)) AS usual\n  FROM recommendation r JOIN user_appliance u ON u.id = r.user_appliance_id\n  WHERE u.user_id = 'demo_coimbra'\n), meter AS (\n  SELECT h.start::date AS day, extract(hour FROM h.start)::int AS hour, coalesce(s.energy_kwh, 0) AS sun,\n         h.base_kwh\n         + CASE WHEN EXISTS (SELECT 1 FROM cycles c WHERE c.day = h.start::date\n                             AND c.type IN ('maq_lavar', 'maq_lavar_secar')) THEN 0 ELSE h.lavar_kwh END\n         + CASE WHEN EXISTS (SELECT 1 FROM cycles c WHERE c.day = h.start::date\n                             AND c.type = 'maq_loica') THEN 0 ELSE h.loica_kwh END\n         + CASE WHEN EXISTS (SELECT 1 FROM cycles c WHERE c.day = h.start::date\n                             AND c.type IN ('maq_secar', 'maq_lavar_secar')) THEN 0 ELSE h.secar_kwh END AS other\n  FROM (SELECT *, (time - interval '1 hour') AT TIME ZONE 'UTC' AS start\n        FROM consumption_actual WHERE user_id = 'demo_coimbra') h\n  LEFT JOIN solar_actual s ON s.user_id = h.user_id AND s.time = h.time\n  WHERE h.start < date_trunc('day', now() AT TIME ZONE 'UTC')\n), per_hour AS (\n  SELECT m.day, m.sun,\n         m.other + coalesce(sum(c.energy_kwh / c.dur) FILTER (WHERE\n           c.status <> 'skipped' AND m.hour >= CASE WHEN c.status = 'accepted' THEN c.rec_start ELSE c.usual END\n           AND m.hour < CASE WHEN c.status = 'accepted' THEN c.rec_start ELSE c.usual END + c.dur), 0) AS with_rec,\n         m.other + coalesce(sum(c.energy_kwh / c.dur) FILTER (WHERE\n           c.status <> 'skipped' AND m.hour >= c.usual AND m.hour < c.usual + c.dur), 0) AS without_rec\n  FROM meter m LEFT JOIN cycles c ON c.day = m.day\n  GROUP BY m.day, m.hour, m.sun, m.other\n)\nSELECT coalesce(sum(least(sun, with_rec) - least(sun, without_rec)), 0)::float AS kwh FROM per_hour"
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "type": "stat",
+   "title": "Respostas às Recomendações",
+   "description": "Desde 1 de dezembro. Sem resposta: a hora recomendada passou sem o cliente decidir.",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "solarcast-db"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 44,
+    "w": 24,
+    "h": 6
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "decimals": 0,
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "text"
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Aceites"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Rejeitadas"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Não usadas"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "reduceOptions": {
+     "values": false,
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": ""
+    },
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "colorMode": "value"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "solarcast-db"
+     },
+     "format": "table",
+     "rawQuery": true,
+     "rawSql": "SELECT count(*) FILTER (WHERE r.status = 'accepted') AS \"Aceites\",\n       count(*) FILTER (WHERE r.status = 'rejected') AS \"Rejeitadas\",\n       count(*) FILTER (WHERE r.status = 'skipped') AS \"Não usadas\",\n       count(*) FILTER (WHERE r.status = 'pending') AS \"Sem resposta\"\nFROM recommendation r JOIN user_appliance u ON u.id = r.user_appliance_id\nWHERE u.user_id = 'demo_coimbra' AND r.day >= date '2026-12-01'\n  AND (r.status <> 'pending' OR r.day + r.start_hour * interval '1 hour' < now() AT TIME ZONE 'UTC')"
+    }
+   ]
   }
  ],
  "time": {

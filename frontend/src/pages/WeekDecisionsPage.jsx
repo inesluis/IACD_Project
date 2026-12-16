@@ -1,34 +1,43 @@
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Avatar, Badge, Box, Button, Chip, Divider, IconButton, Link, List, ListItem, ListItemAvatar,
+  Alert, AlertTitle, Avatar, Badge, Box, Button, Chip, Divider, IconButton, Link, List, ListItem, ListItemAvatar,
   ListItemText, Stack, Tab, Tabs, Typography,
 } from '@mui/material'
 import AutorenewIcon from '@mui/icons-material/Autorenew'
+import BlockIcon from '@mui/icons-material/Block'
 import CheckIcon from '@mui/icons-material/Check'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import CloseIcon from '@mui/icons-material/Close'
 import { api } from '../api/client.js'
 import DayChart from '../components/DayChart.jsx'
-import { ErrorAlert, Loading, PageHeader, Section } from '../components/common.jsx'
-import { addDays, hourLabel, kwh, longDate, percent, shortDate, weekday } from '../utils/format.js'
+import { ErrorAlert, Loading, PageHeader, Section, StatCard } from '../components/common.jsx'
+import { addDays, eur, hourLabel, kwh, longDate, percent, shortDate, weekday } from '../utils/format.js'
 import { weekTitle } from './WeekSelectionPage.jsx'
+
+const SOURCE = {
+  satellite: 'Sol: estimado com o tempo que fez (satélite).',
+  forecast: 'Sol: estimado com a previsão do tempo.',
+}
 
 const STATUS = {
   pending: { label: 'Por decidir', color: 'default' },
   accepted: { label: 'Aceite', color: 'success' },
   rejected: { label: 'Rejeitada', color: 'error' },
+  skipped: { label: 'Não usada', color: 'warning' },
 }
 
-function RecommendationItem({ rec, canDecide, onDecide, busy }) {
-  const status = STATUS[rec.status]
+function RecommendationItem({ rec, onDecide, busy }) {
+  const status = rec.locked && rec.status === 'pending'
+    ? { label: 'Sem resposta', color: 'default' }
+    : STATUS[rec.status]
   return (
     <ListItem
       sx={{ flexWrap: 'wrap', gap: 1, px: 0 }}
     >
       <ListItemAvatar>
-        <Avatar sx={{ bgcolor: rec.status === 'rejected' ? 'grey.400' : 'primary.main' }}>{rec.letter}</Avatar>
+        <Avatar sx={{ bgcolor: ['rejected', 'skipped'].includes(rec.status) ? 'grey.400' : 'primary.main' }}>{rec.letter}</Avatar>
       </ListItemAvatar>
       <ListItemText
         sx={{ flex: '1 1 240px' }}
@@ -37,7 +46,7 @@ function RecommendationItem({ rec, canDecide, onDecide, busy }) {
       />
       <Stack direction="row" spacing={1} alignItems="center">
         <Chip size="small" label={status.label} color={status.color} variant={rec.status === 'pending' ? 'outlined' : 'filled'} />
-        {canDecide && (
+        {!rec.locked && (
           <>
             <Button size="small" variant={rec.status === 'accepted' ? 'contained' : 'outlined'} color="success"
               startIcon={<CheckIcon />} disabled={busy || rec.status === 'accepted'}
@@ -49,6 +58,11 @@ function RecommendationItem({ rec, canDecide, onDecide, busy }) {
               onClick={() => onDecide(rec.id, 'rejected')}>
               Rejeitar
             </Button>
+            <Button size="small" variant={rec.status === 'skipped' ? 'contained' : 'outlined'} color="warning"
+              startIcon={<BlockIcon />} disabled={busy || rec.status === 'skipped'}
+              onClick={() => onDecide(rec.id, 'skipped')}>
+              Não vou usar
+            </Button>
           </>
         )}
       </Stack>
@@ -56,7 +70,7 @@ function RecommendationItem({ rec, canDecide, onDecide, busy }) {
   )
 }
 
-function DayPanel({ date, weekStart }) {
+function DayPanel({ date, weekStart, isToday }) {
   const queryClient = useQueryClient()
   const day = useQuery({ queryKey: ['day', date], queryFn: () => api.day(date) })
 
@@ -71,9 +85,17 @@ function DayPanel({ date, weekStart }) {
       afterChange()
     },
   })
+  const answer = useMutation({
+    mutationFn: (accept) => api.answerSuggestion(date, accept),
+    onSuccess: (data) => {
+      refresh.reset()
+      queryClient.setQueryData(['day', date], data)
+      afterChange()
+    },
+  })
   if (day.error) return <ErrorAlert error={day.error} onRetry={day.refetch} />
   if (!day.data) return <Loading />
-  const { is_past: isPast, hourly, recommendations } = day.data
+  const { is_past: isPast, hourly, recommendations, summary, solar_source: source, suggestion, forecast_made_at: madeAt } = day.data
 
   return (
     <>
@@ -90,10 +112,49 @@ function DayPanel({ date, weekStart }) {
           )
         }
       >
-        <ErrorAlert error={refresh.error} />
-        <DayChart hourly={hourly} recommendations={recommendations} showConsumed={isPast} />
+        <ErrorAlert error={refresh.error || answer.error} />
+        {suggestion && (
+          <Alert severity="info" sx={{ mb: 2 }}
+            action={
+              <Stack direction="row" spacing={1}>
+                <Button size="small" variant="contained" disabled={answer.isPending} onClick={() => answer.mutate(true)}>Mudar</Button>
+                <Button size="small" disabled={answer.isPending} onClick={() => answer.mutate(false)}>Manter</Button>
+              </Stack>
+            }>
+            <AlertTitle>A previsão mudou: há horas melhores (mais {kwh(suggestion.gain_kwh)} de sol)</AlertTitle>
+            {suggestion.changes.map((c) => (
+              <div key={c.id}>
+                {c.appliance}: {hourLabel(c.new.start_hour)}–{hourLabel(c.new.end_hour)} (antes {hourLabel(c.start_hour)}–{hourLabel(c.end_hour)})
+              </div>
+            ))}
+          </Alert>
+        )}
+        {refresh.isSuccess && !suggestion && (
+          <Alert severity="success" sx={{ mb: 2 }}>
+            {isToday
+              ? 'Para hoje não há previsão nova: é feita de véspera.'
+              : 'Previsão atualizada: a recomendação continua igual.'}
+          </Alert>
+        )}
+        <DayChart hourly={hourly} recommendations={recommendations}
+          consumedLabel={isPast ? 'Consumo deste dia' : 'Consumo previsto'} />
+        <Typography variant="caption" color="text.secondary" display="block">
+          {SOURCE[source] ?? 'Sem previsão solar para este dia.'}
+          {madeAt && ` Última atualização: ${new Date(madeAt).toLocaleString('pt-PT',
+            { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`}
+        </Typography>
       </Section>
 
+      <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+        <StatCard label="Energia do sol" value={kwh(summary.from_sun_kwh)}
+          hint={`de ${kwh(summary.consumed_kwh)} consumidos`} />
+        <StatCard label="Energia da rede" value={kwh(summary.from_grid_kwh)} />
+        <StatCard label="Poupança com o sol"
+          value={summary.saved_eur == null ? '—' : eur(summary.saved_eur)}
+          hint={summary.saved_eur == null && <>Define o tarifário no <Link component={RouterLink} to="/perfil">Perfil</Link></>} />
+        <StatCard label="Ganho com as recomendações" value={kwh(summary.gain_kwh)}
+          hint={summary.gain_eur == null ? 'mais sol aproveitado' : `${eur(summary.gain_eur)} a mais`} />
+      </Box>
     </>
   )
 }
@@ -127,7 +188,6 @@ function WeekRecommendations({ days, recommendations, weekStart }) {
                 {index > 0 && <Divider />}
                 <RecommendationItem
                   rec={rec}
-                  canDecide  // past days too: the consumption is simulated
                   busy={decide.isPending}
                   onDecide={(id, decision) => decide.mutate({ id, decision })}
                 />
@@ -136,7 +196,7 @@ function WeekRecommendations({ days, recommendations, weekStart }) {
           </List>
         </Box>
       ))}
-      {grouped.length > 0 && <Typography variant="caption" color="text.secondary">As horas são fixas: aceita as que te dão jeito e rejeita as outras.</Typography>}
+      {grouped.length > 0 && <Typography variant="caption" color="text.secondary">Aceitar: corre à hora recomendada. Rejeitar: corre à tua hora habitual. Não vou usar: não corre. Depois de a hora passar, a decisão fica fechada.</Typography>}
     </Section>
   )
 }
@@ -205,7 +265,7 @@ export default function WeekDecisionsPage() {
           />
         ))}
       </Tabs>
-      <DayPanel key={selected} date={selected} weekStart={weekStart} />
+      <DayPanel key={selected} date={selected} weekStart={weekStart} isToday={selected === today} />
       {recs.data && <WeekRecommendations days={days} recommendations={recs.data} weekStart={weekStart} />}
     </>
   )

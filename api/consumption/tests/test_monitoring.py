@@ -12,6 +12,8 @@ def test_every_database_query_of_grafana_runs(db_conn):
     queries = [t["rawSql"] for p in dashboard["panels"] for t in p.get("targets", []) if "rawSql" in t]
     queries += [d["model"]["rawSql"] for g in alerts["groups"] for r in g["rules"]
                 for d in r["data"] if "rawSql" in d["model"]]
-    assert len(queries) == 6
+    assert len(queries) == 9
     for sql in queries:
-        assert len(db_conn.execute(sql).fetchall()) == 1, sql
+        rows = db_conn.execute(sql).fetchall()
+        if not sql.endswith("ORDER BY day"):  # the daily chart has one row per day
+            assert len(rows) == 1, sql

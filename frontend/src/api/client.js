@@ -79,11 +79,15 @@ export const api = {
 
   dashboard: () => request('GET', '/dashboard'),
 
-  searchAppliances: (q) => request('GET', `/appliances/search?${query({ q })}`),
+  searchAppliances: (q, type, limit) =>
+    request('GET', `/appliances/search?${query({ q, appliance_type: type, limit })}`),
   myAppliances: () => request('GET', '/me/appliances'),
   addAppliance: (registrationNumber, name) =>
     request('POST', '/me/appliances', { registration_number: registrationNumber, name }),
-  renameAppliance: (id, name) => request('PUT', `/me/appliances/${id}`, { name }),
+  renameAppliance: (id, name, usesPerWeek) =>
+    request('PUT', `/me/appliances/${id}`, { name, uses_per_week: usesPerWeek }),
+
+  removeAppliance: (id) => request('DELETE', `/me/appliances/${id}`),
 
   currentWeek: () => request('GET', '/weeks/current'),
   selection: (weekStart) => request('GET', `/weeks/${weekStart}/selection`),
@@ -94,6 +98,7 @@ export const api = {
 
   day: (date) => request('GET', `/days/${date}`),
   refreshDay: (date) => request('POST', `/days/${date}/refresh`),
+  answerSuggestion: (date, accept) => request('POST', `/days/${date}/suggestion`, { accept }),
 
   history: (start, end) => request('GET', `/history?${query({ start, end })}`),
   historyDay: (date) => request('GET', `/history/${date}`),

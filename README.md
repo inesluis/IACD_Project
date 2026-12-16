@@ -86,7 +86,7 @@ in `.env`. All timestamps are stored in UTC.
 |---|---|
 | `app_user`, `user_session`, `installation` | accounts, logged-in sessions and each user's solar panels |
 | `solar_forecast`, `solar_actual`, `consumption_actual` | energy hour by hour: forecast, produced and consumed |
-| `appliance_type`, `appliance_model`, `user_appliance` | appliance types, the EPREL catalogue and each user's appliances |
+| `appliance_type`, `appliance_model`, `user_appliance` | appliance types, the EPREL catalogue and each user's appliances (a removed one is kept, with `removed_at`, so past days still count) |
 | `appliance_selection`, `recommendation` | the days each appliance should run, and when (the optimizer's answer) |
 
 Every row of a user points to `app_user` (or to their `installation`), so a
@@ -195,22 +195,43 @@ stop it fills the gap. Nothing is written for the future.
 The web API reads this table (when `DATABASE_URL` is set). The optimizer takes
 the usual base load of each hour from the last 30 days, weekdays and weekends
 apart, and gives no recommendation without that history. An accepted
-recommendation moves that machine from its usual hours to the recommended ones.
+recommendation runs at the recommended hours; a rejected or undecided one runs
+at the machine's usual hour (washer 18h, dishwasher 20h, dryer 7h, UTC); one
+marked "Não vou usar" does not run at all.
+
+A tumble dryer is only placed after the day's wash has ended. Rejecting or not
+using the wash does the same to that day's dryer.
+
+### Sun and numbers
+
+There is no meter, so these are estimates. Days that are over use the satellite
+"produced" energy (`solar_actual`, filled by `forecast_check`); today and later
+use the newest saved forecast. "Energy from the sun" counts, hour by hour, never
+more than the home consumed, so on a rainy day or a weekend with a high base
+load a recommendation may change nothing.
+
+Each machine can have a limit of times per week (page "Máquinas"). Once a
+recommended hour has started, its decision can no longer change.
+
+### Demo history
 
 When the API starts, the demo account gets recommendations already decided
 (accepted when they use some sun, rejected at 0% sun) for every past day from
-13 November to yesterday that has a saved solar forecast, for the machines the
-home ran that day. They use the demo account's appliances and are saved in the
-database (`appliance_selection`, `recommendation`). A day that already has a
-selection or a recommendation is never changed, so restarting the API keeps
-every decision; days still to come are left for the client to plan. To have a
-past week, rebuild its forecast with the Sunday that precedes it, then restart
-the API:
+1 December to yesterday that has a saved solar forecast, for one machine of each
+type that the home ran that day. Before 1 December there are no recommendations:
+it is the home without SolarCast. A day that already has a selection or a
+recommendation is never changed. To have a past week, rebuild its forecast with
+the Sunday that precedes it, then restart the API:
 
     python -m api.weather.forecast_check --replay 2026-12-06
 
-Past days can also be accepted or rejected (the consumption is simulated), and
-the charts follow.
+## Keeping the data fresh
+
+"Atualizar previsão" fetches a new forecast (from tomorrow to Sunday). The saved
+recommendations only change if the client accepts the better hours it offers.
+`.github/workflows/atualizar-dados.yml` does the fetch every 6 hours and fills
+the simulated consumption; it needs that file on `main` and the repository
+secret `DATABASE_URL`.
 
 ## Monitoring
 
@@ -232,7 +253,8 @@ Grafana is at http://localhost:3000 (user `admin`, password `GRAFANA_PASSWORD`,
 by default `solarcast`). The screen "SolarCast - Monitorização da Plataforma" shows
 whether the API, the database and the simulator are running, how old the last
 consumption reading and solar forecast are, and the API's requests, errors and
-response time (95th percentile). It raises an alert when the simulator stops for
+response time (95th percentile), the solar energy used each day with and
+without the recommendations, and how the recommendations were answered. It raises an alert when the simulator stops for
 3 minutes, when tomorrow has no solar forecast, or when the API is down.
 
 Prometheus reads the API at `/metrics` on port 8000 of this computer; the rest

@@ -59,10 +59,15 @@ def solar_forecast_for_day(day: date, user_id: str) -> tuple[list[float], dateti
 
 
 def optimize_day(user_appliances: dict[int, dict], day: date, selection: list[dict],
-                 solar: list[float]) -> list[dict]:
+                 solar: list[float], first_hour: int = 0, done: set = frozenset(),
+                 washed_by: int = 0) -> list[dict]:
     """Return app-shaped recommendations for selected appliances on a day.
 
     ``user_appliances``: the user's appliances by id, as repo.list_appliances gives them.
+    ``first_hour``: no cycle starts before it (the hours of today already gone).
+    ``done``: appliances already dealt with (ran today, or skipped); they keep their letter,
+    not a new hour. ``washed_by``: hour a wash among them ends.
+    A tumble dryer starts only after the day's wash, on the sun the others leave.
     """
     day_key = day.isoformat()
     selected = [
@@ -71,10 +76,17 @@ def optimize_day(user_appliances: dict[int, dict], day: date, selection: list[di
     ]
     appliances = []
     machines = []
+    letters = []
+    position = 0
     for item in selected:
         appliance = user_appliances.get(item["user_appliance_id"])
         if appliance is None or not appliance["schedulable"]:
             continue
+        letter = chr(ord("A") + position)
+        position += 1
+        if appliance["id"] in done:
+            continue
+        letters.append(letter)
         duration = max(1, (appliance["programme_minutes"] or 60) + 59) // 60
         energy = float(appliance["energy_kwh_cycle"] or 1.0)
         appliances.append((appliance, duration, energy))
@@ -89,33 +101,53 @@ def optimize_day(user_appliances: dict[int, dict], day: date, selection: list[di
         raise ForecastUnavailable("No consumption history yet; start the simulator.")
     solar_surplus = [max(production - baseline, 0.0)
                      for production, baseline in zip(solar, usual_load)]
-    # Hours with equal surplus (often none) would all tie and the first, midnight,
-    # would win: a negligible weight on the raw sun breaks the tie towards daylight.
-    problem = Problem([spare + 1e-6 * sun for spare, sun in zip(solar_surplus, solar)], machines)
-    solution = problem.heuristic_solution()
-    if not solution.is_feasible():
-        raise ScheduleUnavailable(f"The selected machines cannot all fit on {day.isoformat()}.")
+    recommendations = [None] * len(appliances)
 
-    recommendations = []
-    for index, (appliance, duration, energy) in enumerate(appliances):
-        start_hour = solution.positions[index][0]
-        power = machines[index].power
-        covered = sum(
-            min(power, solar_surplus[hour])
-            for hour in range(start_hour, start_hour + duration)
-        )
-        recommendations.append({
-            "date": day_key,
-            "user_appliance_id": appliance["id"],
-            "letter": chr(ord("A") + index),
-            "appliance": appliance["name"],
-            "type_label": appliance["type_label"],
-            # Which simulated meter column this cycle replaces (dummy.consumption_kwh).
-            "appliance_type": appliance["appliance_type"],
-            "start_hour": start_hour,
-            "end_hour": start_hour + duration,
-            "energy_kwh": round(energy, 3),
-            "solar_share": round(min(covered / energy, 1.0), 2),
-            "status": "pending",
-        })
+    def place(indexes, earliest, too_late):
+        if not indexes:
+            return
+        # Hours with equal surplus (often none) would all tie and the first, midnight,
+        # would win: a negligible weight on the raw sun breaks the tie towards daylight.
+        # An hour before ``earliest`` gets a huge penalty, so it is chosen only if nothing else fits.
+        problem = Problem([spare + 1e-6 * sun if hour >= earliest else -1000.0
+                           for hour, (spare, sun) in enumerate(zip(solar_surplus, solar))],
+                          [machines[i] for i in indexes])
+        solution = problem.heuristic_solution()
+        if not solution.is_feasible():
+            raise ScheduleUnavailable(f"The selected machines cannot all fit on {day.isoformat()}.")
+        for position, index in enumerate(indexes):
+            appliance, duration, energy = appliances[index]
+            start_hour = solution.positions[position][0]
+            if start_hour < earliest:
+                raise ScheduleUnavailable(too_late)
+            power = machines[index].power
+            covered = sum(
+                min(power, solar_surplus[hour])
+                for hour in range(start_hour, start_hour + duration)
+            )
+            recommendations[index] = {
+                "date": day_key,
+                "user_appliance_id": appliance["id"],
+                "letter": letters[index],
+                "appliance": appliance["name"],
+                "type_label": appliance["type_label"],
+                # Which simulated meter column this cycle replaces (dummy.consumption_kwh).
+                "appliance_type": appliance["appliance_type"],
+                "start_hour": start_hour,
+                "end_hour": start_hour + duration,
+                "energy_kwh": round(energy, 3),
+                "solar_share": round(min(covered / energy, 1.0), 2),
+                "status": "pending",
+            }
+
+    dryers = [i for i, (a, _, _) in enumerate(appliances) if a["appliance_type"] == "maq_secar"]
+    others = [i for i in range(len(appliances)) if i not in dryers]
+    place(others, first_hour, "Já não há horas livres hoje para as máquinas escolhidas.")
+    for rec in (recommendations[i] for i in others):
+        if rec["appliance_type"] == "maq_lavar":
+            washed_by = max(washed_by, rec["end_hour"])
+        for hour in range(rec["start_hour"], rec["end_hour"]):
+            power = rec["energy_kwh"] / (rec["end_hour"] - rec["start_hour"])
+            solar_surplus[hour] = max(solar_surplus[hour] - power, 0.0)
+    place(dryers, max(first_hour, washed_by), "A secadora já não cabe depois da lavagem neste dia.")
     return recommendations

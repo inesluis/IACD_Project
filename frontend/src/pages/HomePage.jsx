@@ -48,11 +48,15 @@ export default function HomePage() {
       {dashboard.isPending && <Loading />}
       {dashboard.data && (
         <>
-          <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
+          <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
             <StatCard label="Poupança nas últimas 24h" value={<Savings value={dashboard.data.savings_last_24h_eur} />}
               hint={tariffHint} />
             <StatCard label="Poupança na última semana" value={<Savings value={dashboard.data.savings_last_week_eur} />}
               hint={tariffHint} />
+            <StatCard label="Ganho com as recomendações (7 dias)" value={kwh(dashboard.data.gain_last_week_kwh)}
+              hint={dashboard.data.gain_last_week_eur == null
+                ? 'mais sol aproveitado'
+                : `${eur(dashboard.data.gain_last_week_eur)} a mais`} />
             <StatCard label="Máquinas registadas" value={dashboard.data.num_appliances}
               hint={<Link component={RouterLink} to="/maquinas">Ver máquinas</Link>} />
           </Box>

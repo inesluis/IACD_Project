@@ -1,8 +1,8 @@
 """Fills the demo account with past recommendations already decided, without clicking.
 
 For every past day with a saved solar forecast, from START to yesterday,
-selects the machines the home ran that day and asks the optimizer when they
-should have run. The client accepted every one that used some sun; one with 0%
+selects the machines the home ran that day (one of each type) and asks the
+optimizer when they should have run. The client accepted every one that used some sun; one with 0%
 sun was rejected, so the machine stayed at its usual hour.
 
 Everything is saved in the database (appliance_selection, recommendation). A
@@ -19,7 +19,7 @@ from . import dummy, repo
 from .optimizer import ForecastUnavailable, ScheduleUnavailable, optimize_day, solar_forecast_for_day
 
 DEMO_USER = dummy.INSTALLATION["user_id"]  # demo_coimbra: log in with demo / demo
-START = date(2026, 11, 13)  # first day of simulated consumption
+START = date(2026, 12, 1)  # before it: the home without SolarCast
 
 # The demo account's appliances, given when it has none: (type, brand, model).
 # The same models as the demo catalogue the app used before the database.
@@ -78,7 +78,12 @@ def seed(conn, user_id=DEMO_USER):
     days = [START + timedelta(days=n) for n in range((yesterday - START).days + 1)]
     days = [day for day in days if day not in taken]
     user_appliances = {a["id"]: a for a in repo.list_appliances(conn, user_id)}
-    appliances = [a for a in user_appliances.values() if a["schedulable"]]
+    # One machine of each type: the home's meter has one column per type.
+    by_type = {}
+    for a in user_appliances.values():
+        if a["schedulable"]:
+            by_type.setdefault(a["appliance_type"], a)
+    appliances = list(by_type.values())
     if not days or not appliances:
         return 0
 
@@ -100,6 +105,10 @@ def seed(conn, user_id=DEMO_USER):
             continue
         for rec in recommendations:
             rec["status"] = "accepted" if rec["solar_share"] > 0 else "rejected"
+        if any(r["appliance_type"] == "maq_lavar" and r["status"] == "rejected" for r in recommendations):
+            for rec in recommendations:
+                if rec["appliance_type"] == "maq_secar":
+                    rec["status"] = "rejected"
         with conn.transaction():
             repo.set_selection(conn, user_id, day, day,
                                [{"user_appliance_id": a["id"], "days": [day]} for a in ran])

@@ -191,6 +191,13 @@ CREATE INDEX IF NOT EXISTS user_appliance_user ON user_appliance (user_id);
 -- Null = not named: the app shows the brand and model.
 ALTER TABLE user_appliance ADD COLUMN IF NOT EXISTS name text CHECK (btrim(name) <> '');
 
+-- How many times a week it runs; the weekly selection refuses more. Null = no limit.
+-- A removed appliance is kept: its past recommendations still count.
+ALTER TABLE user_appliance ADD COLUMN IF NOT EXISTS removed_at timestamptz;
+
+ALTER TABLE user_appliance ADD COLUMN IF NOT EXISTS uses_per_week smallint
+    CHECK (uses_per_week BETWEEN 1 AND 7);
+
 
 -- ============================================================ weekly plan
 
@@ -224,6 +231,11 @@ CREATE TABLE IF NOT EXISTS recommendation (
     UNIQUE (user_appliance_id, day),
     CHECK ((status = 'pending') = (decided_at IS NULL))
 );
+
+-- 'skipped': the client did not run the machine that day.
+ALTER TABLE recommendation DROP CONSTRAINT IF EXISTS recommendation_status_check;
+ALTER TABLE recommendation ADD CONSTRAINT recommendation_status_check
+    CHECK (status IN ('pending', 'accepted', 'rejected', 'skipped'));
 
 
 -- ============================================================ databases created before 2026-12
