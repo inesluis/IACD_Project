@@ -7,7 +7,7 @@ import {
 } from 'recharts'
 import { api } from '../api/client.js'
 import { useMe } from '../auth/AuthContext.jsx'
-import { ErrorAlert, Loading, PageHeader, Section, StatCard } from '../components/common.jsx'
+import { ErrorAlert, Loading, PageHeader, Section, StatCard, WeatherCredit } from '../components/common.jsx'
 import { colors } from '../theme.js'
 import { eur, kwh, shortDate } from '../utils/format.js'
 
@@ -48,22 +48,26 @@ export default function HomePage() {
       {dashboard.isPending && <Loading />}
       {dashboard.data && (
         <>
-          <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
+          <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
             <StatCard label="Poupança nas últimas 24h" value={<Savings value={dashboard.data.savings_last_24h_eur} />}
               hint={tariffHint} />
             <StatCard label="Poupança na última semana" value={<Savings value={dashboard.data.savings_last_week_eur} />}
               hint={tariffHint} />
+            <StatCard label="Ganho com as recomendações (7 dias)" value={kwh(dashboard.data.gain_last_week_kwh)}
+              hint={dashboard.data.gain_last_week_eur == null
+                ? 'mais sol aproveitado'
+                : `${eur(dashboard.data.gain_last_week_eur)} a mais`} />
             <StatCard label="Máquinas registadas" value={dashboard.data.num_appliances}
               hint={<Link component={RouterLink} to="/maquinas">Ver máquinas</Link>} />
           </Box>
 
           <Section title="Últimas 48 horas">
             <ResponsiveContainer width="100%" height={320}>
-              <ComposedChart data={dashboard.data.hourly} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
+              <ComposedChart data={dashboard.data.hourly} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="time" tickFormatter={timeTick} interval={5} />
-                <YAxis width={50} tickFormatter={(v) => v.toFixed(1)}
-                  label={{ value: 'kWh', angle: -90, position: 'insideLeft', offset: 20 }} />
+                <XAxis dataKey="time" tickFormatter={timeTick} interval={5} tickMargin={10} />
+                <YAxis width={60} tickMargin={6} tickFormatter={(v) => v.toFixed(1)}
+                  label={{ value: 'kWh', angle: -90, position: 'insideLeft', offset: 8 }} />
                 <Tooltip
                   formatter={(value) => kwh(value)}
                   labelFormatter={(time) => `${shortDate(time.slice(0, 10))} ${time.slice(11, 13)}h`}
@@ -75,6 +79,7 @@ export default function HomePage() {
                   stroke={colors.consumption} strokeWidth={2} />
               </ComposedChart>
             </ResponsiveContainer>
+            <WeatherCredit />
           </Section>
         </>
       )}

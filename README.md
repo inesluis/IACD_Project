@@ -28,38 +28,91 @@ The frontend also needs Node.js (see [Web app](#web-app)).
 
 ## Database
 
-Forecasts are stored in PostgreSQL, run with Docker.
-The first time, copy the example settings and change the password:
+All the data is stored in PostgreSQL, which can run in two modes. The code is
+the same in both: only the connection settings in `.env` change.
+
+| Mode | Where the database is | Use it for |
+|---|---|---|
+| Shared (default) | Supabase: managed PostgreSQL 17, one database for the whole team | everyday work, Grafana, the demo |
+| Local | the `db` container (PostgreSQL 16, Docker volume `pgdata`), profile `local-db` | working offline, the tests, plan B for the demo |
+
+The first time, copy the example settings:
 
     copy .env.example .env
 
-Then start the database (from the repository root):
+**Shared database.** Fill in `DATABASE_URL` and the `GRAFANA_DB_*` lines with
+the Supabase *Session pooler* address (Supabase -> Connect, port 5432). Do not
+use the direct connection (IPv6 only) or the transaction pooler on port 6543
+(no prepared statements). The passwords are in the team's password manager:
+never put them in the repository or in a chat. Nothing has to be started; the
+pipelines, the web API and Grafana connect over the internet (SSL).
 
-    docker compose up -d db
+Since the three of us write to the same database:
 
-The tables are defined in `database/schema.sql`. The pipelines create any table
+- The tests always use the local database (`TEST_DATABASE_URL`). A test keeps
+  its tables locked until it rolls back, which would block the others.
+- Schema changes are additive only (`ADD COLUMN IF NOT EXISTS`, new tables):
+  the first pipeline to start applies `schema.sql` for everyone. Agree on any
+  `DROP` or `RENAME` first.
+- Only one member runs the simulator (see
+  [Household consumption](#household-consumption-simulated)).
+- The free plan has no backups and pauses the project after a week without
+  activity (restore it in the Supabase dashboard). Make a backup every week,
+  kept out of git (`*.dump` is ignored):
+
+      docker run --rm --env-file .env -v "${PWD}:/w" postgres:17 sh -c 'pg_dump "$DATABASE_URL" -Fc --no-owner --no-privileges -f /w/solarcast.dump'
+
+**Local database.** In `.env`, set `DATABASE_URL` to `localhost`, uncomment
+`COMPOSE_DATABASE_URL` and comment out the `GRAFANA_DB_*` lines (see
+`.env.example`). Then start the database (from the repository root):
+
+    docker compose --profile local-db up -d db
+
+Commands for this container (`exec`, `logs`, `down`) also need
+`--profile local-db`. To load a backup of the shared database into it (plan B
+for the demo), with the PostgreSQL 17 client:
+
+    docker run --rm -e PGPASSWORD=solarcast --add-host=host.docker.internal:host-gateway -v "${PWD}:/w" postgres:17 pg_restore -h host.docker.internal -U solarcast -d solarcast --clean --if-exists --no-owner --no-privileges /w/solarcast.dump
+
+An error about `transaction_timeout` can be ignored (the local server is
+PostgreSQL 16, the backup comes from 17).
+
+The tables are defined in `database/schema.sql`, and drawn as an ER model in
+`docs/architecture/database_er.drawio`. The pipelines create any table
 that is missing when they start, and read the connection from `DATABASE_URL`
 in `.env`. All timestamps are stored in UTC.
+
+| Tables | What they hold |
+|---|---|
+| `app_user`, `user_session`, `installation` | accounts, logged-in sessions and each user's solar panels |
+| `solar_forecast`, `solar_actual`, `consumption_actual` | energy hour by hour: forecast, produced and consumed |
+| `appliance_type`, `appliance_model`, `user_appliance` | appliance types, the EPREL catalogue and each user's appliances (a removed one is kept, with `removed_at`, so past days still count) |
+| `appliance_selection`, `recommendation` | the days each appliance should run, and when (the optimizer's answer) |
+
+Every row of a user points to `app_user` (or to their `installation`), so a
+user must exist before anything is saved for them. The schema creates the demo
+account, `demo_coimbra` (log in with `demo` / `demo`), with the installation of
+`api/weather/configs/installations.yaml`. To save data for another user, add
+them to `app_user` and `installation` first. On a database created before
+December 2026, the foreign keys only check new rows.
 
 ## Solar production forecast
 
 Forecasts the hourly energy (kWh) each solar installation will produce, from
 the Open-Meteo weather forecast and a physical panel model.
 
-Each run fetches and saves 23 hourly weather variables (the `hourly` list in
-`api/weather/configs/open_meteo.yaml`): temperature, humidity, radiation (mean
-over the hour and instantaneous), cloud cover, wind at 10/80/100/120 m and
-precipitation. The panel model uses the irradiance on the panel plane (`gti`)
-and the temperature; the other variables are kept for later models.
+Each run fetches and saves 3 hourly weather variables (the `hourly` list in
+`api/weather/configs/open_meteo.yaml`): the irradiance on the panel plane
+(`gti`) and the temperature, which the panel model uses, and the wind at 10 m.
 
 The code is in `api/weather/solar_forecast.py`, in one section per stage:
 
 | Section | Function | What it does |
 |---|---|---|
-| Extract | `fetch_forecast` | fetch the hourly weather forecast from Open-Meteo |
+| Extract | `fetch_hourly` | fetch the hourly weather forecast from Open-Meteo |
 | Transform | `estimate_energy` | turn irradiance and temperature into energy (kWh) |
 | Validate | `validate` | sanity checks before saving |
-| Load | `insert_forecast` | save the forecast in the `solar_forecast` table |
+| Load | `insert_forecast` (in `store.py`, with the rest of the SQL) | save the forecast in the `solar_forecast` table |
 | Pipeline | `main` | run the stages for every installation |
 
 Run it from the repository root:
@@ -73,8 +126,8 @@ covers Wednesday to Sunday), in case the weather has changed.
 
 Every run is kept, identified by `forecast_run_at`. The column `lead_days`
 says how far ahead each hour is: 1 for the day after the run (D+1), and so
-on, up to 7. The column `source` is `live` for these runs and
-`replay` for past Sundays rebuilt by the forecast check (below).
+on, up to 7. The column `source` is `live` for these runs and `replay` for
+past Sundays rebuilt by the forecast check (below).
 
 ## Forecast check
 
@@ -88,26 +141,29 @@ recommendations. Run it the day after:
     python -m api.weather.forecast_check --replay 2026-10-11  # a past Sunday: whole week
 
 For each installation it saves what the panels "produced" in the table
-`solar_actual` (one row per hour; a re-run overwrites it) and draws
+`solar_actual` (one row per hour; a re-run overwrites it; run it after 02:00
+UTC, so the satellite has the last hour of the day) and draws
 `data/plots/<user_id>_<YYYY-MM-DD>_check.png` with both curves.
 
-- **"Produced"** is not metered, it is simulated: the forecast in force for each
-  hour times (1 + noise), with noise ~ N(0, 10%) drawn independently per hour
-  and the result never below 0 (`noise_std` in the `check` section of
-  `open_meteo.yaml`). The noise is seeded by installation and day, so checking
-  the same day again gives the same values. Irradiance (`gti`) gets the same
-  factor as the energy; temperature and wind are kept as forecast.
+- **"Produced"** is not metered: it is the panel model (the same formula and
+  constants as the forecast) applied to the weather that actually happened.
+  The irradiance is measured by satellite (Open-Meteo Satellite Radiation API,
+  model `satellite_radiation_seamless`, about an hour late); temperature and
+  wind come from the Open-Meteo archive (model values). So the two curves
+  differ only because the forecast weather differs from the real weather.
+  Without the `models` parameter the satellite API answers with model values,
+  not satellite data.
 - **No forecast in force** (no run from that Sunday to the day before, or one
   that does not cover the whole day): that installation fails with a
   message; nothing is filled in.
 - **`--replay`** shows a whole past week without waiting for it. It rebuilds
   the Sunday forecast from Open-Meteo's Previous Runs API: for the day Sunday + k
   it takes what the forecast said k days before. That is close to, but not
-  exactly, the run of that Sunday. It is saved with `source = 'replay'`,
-  replacing an earlier replay of the same Sunday; live runs are never touched.
-  The daily check prefers live runs when there are any. The
-  Previous Runs API has no cloud cover by height (low/mid/high), so a replay
-  leaves those columns NULL.
+  exactly, the run of that Sunday. It is saved with `source = 'replay'`
+  (run time: that Sunday 00:00 UTC), replacing an earlier replay of the same
+  Sunday; live runs are never touched. What was produced is saved as usual.
+  The daily check and the web API use a replay only when that week has no
+  live run.
 
 To plot tomorrow's forecast for each installation (fetched live, not read
 from the database):
@@ -118,6 +174,91 @@ Installations are listed in `api/weather/configs/installations.yaml`. Azimuth
 follows the Open-Meteo convention, not compass degrees: 0 = south, -90 = east,
 90 = west. Model constants and the forecast length are in
 `api/weather/configs/open_meteo.yaml`.
+
+## Household consumption (simulated)
+
+There is no smart meter, so `api/consumption/simulator.py` writes the home's
+hourly consumption into `consumption_actual`. Each day copies a real day of the
+profile `Perfil_2_Escritorio` (`data/baseline/`) with the same month and
+weekday, with +-5% noise on the base load. It is in the compose profile
+`simulator`. With the shared database only one member runs it:
+
+    docker compose --profile simulator up -d --build simulator
+
+With the local database, start it with the database:
+
+    docker compose --profile local-db --profile simulator up -d --build db simulator
+
+It fills the last 30 days, then updates the running hour every minute. After a
+stop it fills the gap. Nothing is written for the future.
+
+The web API reads this table (when `DATABASE_URL` is set). The optimizer takes
+the usual base load of each hour from the last 30 days, weekdays and weekends
+apart, and gives no recommendation without that history. An accepted
+recommendation runs at the recommended hours; a rejected or undecided one runs
+at the machine's usual hour (washer 18h, dishwasher 20h, dryer 7h, UTC); one
+marked "Não vou usar" does not run at all.
+
+A tumble dryer is only placed after the day's wash has ended. Rejecting or not
+using the wash does the same to that day's dryer.
+
+### Sun and numbers
+
+There is no meter, so these are estimates. Days that are over use the satellite
+"produced" energy (`solar_actual`, filled by `forecast_check`); today and later
+use the newest saved forecast. "Energy from the sun" counts, hour by hour, never
+more than the home consumed, so on a rainy day or a weekend with a high base
+load a recommendation may change nothing.
+
+Each machine can have a limit of times per week (page "Máquinas"). Once a
+recommended hour has started, its decision can no longer change.
+
+### Demo history
+
+When the API starts, the demo account gets recommendations already decided
+(accepted when they use some sun, rejected at 0% sun) for every past day from
+1 December to yesterday that has a saved solar forecast, for one machine of each
+type that the home ran that day. Before 1 December there are no recommendations:
+it is the home without SolarCast. A day that already has a selection or a
+recommendation is never changed. To have a past week, rebuild its forecast with
+the Sunday that precedes it, then restart the API:
+
+    python -m api.weather.forecast_check --replay 2026-12-06
+
+## Keeping the data fresh
+
+"Atualizar previsão" fetches a new forecast (from tomorrow to Sunday). The saved
+recommendations only change if the client accepts the better hours it offers.
+`.github/workflows/atualizar-dados.yml` fills the simulated consumption every
+hour and fetches the forecast every 6 hours; it needs that file on `main` and the repository
+secret `DATABASE_URL`.
+
+## Monitoring
+
+With the shared database (Supabase):
+
+    docker compose up -d prometheus grafana
+
+With the local database:
+
+    docker compose --profile local-db --profile simulator up -d db simulator prometheus grafana
+
+Grafana reads the database with the `GRAFANA_DB_*` settings of `.env`: on
+Supabase, the read-only user `grafana_ro` over SSL; without them, the local
+`db` container. Every member can run their own Grafana on the shared database
+and sees the same data. The simulator panel shows it running as long as one
+member runs it.
+
+Grafana is at http://localhost:3000 (user `admin`, password `GRAFANA_PASSWORD`,
+by default `solarcast`). The screen "SolarCast - Monitorização da Plataforma" shows
+whether the API, the database and the simulator are running, how old the last
+consumption reading and solar forecast are, and the API's requests, errors and
+response time (95th percentile), the solar energy used each day with and
+without the recommendations, and how the recommendations were answered. It raises an alert when no consumption was
+written for 2 hours, when tomorrow has no solar forecast, or when the API is down.
+
+Prometheus reads the API at `/metrics` on port 8000 of this computer; the rest
+Grafana reads from the database. The files are in `monitoring/`.
 
 ## Appliance catalogue
 
@@ -166,26 +307,43 @@ it:
 
 From the repository root:
 
-    python -m pytest api/weather/tests api/appliances/tests
+    python -m pytest api/weather/tests api/appliances/tests api/consumption/tests
 
 The tests that need the database are skipped unless `TEST_DATABASE_URL` is
-set (see `.env.example`). They roll back everything they write.
+set (see `.env.example`). They roll back everything they write. Point it at
+the local database (`docker compose --profile local-db up -d db`), never at
+the shared one.
 
 ## Web app
 
 The web app has two parts:
 
-- `backend/`: the web API (FastAPI). For now every endpoint answers with
-  dummy data (`backend/app/dummy.py`): generated numbers, a small appliance
-  catalogue and the installation from `installations.yaml` as constants.
-  Accounts, appliances, selections and decisions are kept in memory and are
-  lost when the server stops. The paths and JSON shapes are final, so wiring
-  in the database only changes the inside of each endpoint.
+- `backend/`: the web API (FastAPI). Everything a user saves is in
+  PostgreSQL: accounts, sessions, the profile (tariff, installation),
+  appliances, the days chosen for each appliance, the recommendations and the
+  decisions. `backend/app/db.py` opens one connection per request and
+  `backend/app/repo.py` holds the queries. Passwords are stored as scrypt
+  hashes and a session lasts 30 days. "New appliance" searches the EPREL
+  catalogue (`appliance_model`, see [Appliance catalogue](#appliance-catalogue)),
+  so download it first; an appliance's name is optional and, when not given,
+  the app shows the brand and model. At start-up the demo account gets a
+  washing machine, a dishwasher and a fridge from the catalogue if it has no
+  appliances. Saving the days of the week replaces only the days still to
+  come; asking for recommendations replaces those of every selected day still
+  to come, all or none (if one day has no forecast, nothing changes).
+  Recommendations use the `modelo` optimizer and saved `solar_forecast` rows,
+  and keep the `forecast_run_at` they used. The solar curve of past days and
+  the consumption still come from `backend/app/dummy.py` (demo values and the
+  simulated meter of the demo home). A new account has no
+  installation, so it gets no forecast or recommendations until one is added
+  to the `installation` table.
 - `frontend/`: the screens from `docs/design/` (React + Vite, MUI components,
   Recharts charts, TanStack Query for the API calls). Every API call goes
   through `frontend/src/api/client.js`. Forgot password is out of scope.
 
-The backend does not need the database yet: it runs on its own.
+The backend needs PostgreSQL even to log in: without it the API starts, but
+every endpoint answers 503. Weekly recommendations also need a saved solar
+forecast. Start the database and run the weather forecast pipeline first.
 
 Start the API (from the repository root):
 

@@ -62,3 +62,14 @@ export function StatCard({ label, value, hint }) {
     </Paper>
   )
 }
+
+/** The credit Open-Meteo's licence asks for next to its data. */
+export function WeatherCredit() {
+  return (
+    <Typography variant="caption" color="text.secondary" component="p">
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+        Weather data by Open-Meteo.com
+      </a>
+    </Typography>
+  )
+}

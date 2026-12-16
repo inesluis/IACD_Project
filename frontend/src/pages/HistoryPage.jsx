@@ -10,8 +10,8 @@ import { colors } from '../theme.js'
 import { addDays, hourLabel, kwh, longDate, percent, shortDate, todayIso, weekday } from '../utils/format.js'
 
 const yAxis = (
-  <YAxis width={50} tickFormatter={(v) => v.toFixed(1)}
-    label={{ value: 'kWh', angle: -90, position: 'insideLeft', offset: 20 }} />
+  <YAxis width={60} tickMargin={6} tickFormatter={(v) => v.toFixed(1)}
+    label={{ value: 'kWh', angle: -90, position: 'insideLeft', offset: 8 }} />
 )
 
 function DayDetail({ date }) {
@@ -20,7 +20,7 @@ function DayDetail({ date }) {
   if (!day.data) return <Loading />
   return (
     <ResponsiveContainer width="100%" height={280}>
-      <BarChart data={day.data.hourly} margin={{ top: 10, right: 10, bottom: 0, left: -10 }}>
+      <BarChart data={day.data.hourly} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
         <XAxis dataKey="hour" tickFormatter={hourLabel} interval={3} />
         {yAxis}
@@ -82,7 +82,7 @@ export default function HistoryPage() {
             <ResponsiveContainer width="100%" height={280}>
               <BarChart
                 data={days}
-                margin={{ top: 10, right: 10, bottom: 0, left: -10 }}
+                margin={{ top: 10, right: 10, bottom: 0, left: 0 }}
                 onClick={(state) => state?.activePayload && setPicked(state.activePayload[0].payload.date)}
                 style={{ cursor: 'pointer' }}
               >

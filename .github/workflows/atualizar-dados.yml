@@ -1,0 +1,32 @@
+# Keeps the shared database up to date without anyone's computer switched on.
+# Scheduled workflows only run from the file on the default branch (main).
+# Needs the repository secret DATABASE_URL (Settings > Secrets and variables > Actions).
+name: Atualizar dados
+
+on:
+  schedule:
+    - cron: "7 * * * *"    # every hour: simulated consumption
+    - cron: "0 */6 * * *"  # every 6 hours (UTC): weather forecast too
+  workflow_dispatch:        # and by hand, from the Actions tab
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      USER_ID: demo_coimbra
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: carolina  # the simulator is not on main yet; remove once it is
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Weather forecast (tomorrow to Sunday)
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 */6 * * *'
+        run: python -m api.weather.solar_forecast
+      - name: Simulated consumption up to now
+        if: always()
+        run: python -m api.consumption.simulator --once --days 7

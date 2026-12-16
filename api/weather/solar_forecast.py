@@ -11,6 +11,7 @@ Run from the repository root, with the database up (docker compose up -d db):
 """
 
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import openmeteo_requests
@@ -20,7 +21,8 @@ import yaml
 from dotenv import load_dotenv
 from retry_requests import retry
 
-from api.weather.db import open_database, write_rows
+from api.weather.db import open_database
+from api.weather.store import insert_forecast
 
 CONFIG_DIR = Path(__file__).parent / "configs"
 
@@ -28,46 +30,65 @@ CONFIG_DIR = Path(__file__).parent / "configs"
 # global_tilted_irradiance, which is saved as "gti".
 RENAMED = {"global_tilted_irradiance": "gti"}
 
-# Weather columns that are a percentage (0 to 100) or that can be negative;
-# every other weather column (radiation, wind, precipitation) must be >= 0.
-PERCENT_COLUMNS = {"relative_humidity_2m", "cloud_cover", "cloud_cover_low",
-                   "cloud_cover_mid", "cloud_cover_high"}
-SIGNED_COLUMNS = {"temperature_2m"}
+# Weather columns that can never be negative.
+NON_NEGATIVE = ["gti", "wind_speed_10m"]
 
 
-def column_names(variables: list[str]) -> list[str]: 
-    """The solar_forecast columns of the Open-Meteo ``variables``, in the same order."""
-    return [RENAMED.get(name, name) for name in variables]
+def load_yaml(path: Path) -> dict:
+    with open(path, encoding="utf-8") as file:
+        return yaml.safe_load(file)
 
 
-# --- Extract: fetch the hourly weather forecast from Open-Meteo -------------
+# --- Week: which hours a run covers ------------------------------------------
+
+
+def week_sunday(day: date) -> date:
+    """The Sunday that starts the week of ``day``.
+
+    Weeks run Monday to Sunday; this is the Sunday before the Monday on or
+    before ``day``. So a Sunday belongs to the week that ends on it.
+    """
+    monday = day - timedelta(days=day.weekday())
+    return monday - timedelta(days=1)
+
+
+def forecast_window(run_at: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """First and last hour (UTC) a run at ``run_at`` covers.
+
+    From 00:00 the day after the run to 23:00 on the Sunday that ends that
+    day's week. A run on Sunday forecasts the whole next week, Monday to
+    Sunday; a run on Tuesday covers Wednesday to Sunday; a run on Saturday
+    covers only Sunday.
+    """
+    first = run_at.normalize() + pd.Timedelta(days=1)
+    last_sunday = week_sunday(first.date()) + timedelta(days=7)
+    return first, day_hours(last_sunday)[1]
+
+
+def day_hours(day: date) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """First and last hour (UTC) of ``day``: 00:00 and 23:00."""
+    first = pd.Timestamp(day, tz="UTC")
+    return first, first + pd.Timedelta(hours=23)
+
+
+# --- Extract: hourly weather from Open-Meteo ---------------------------------
+
 
 def build_client() -> openmeteo_requests.Client:
-    """Open-Meteo client with a one-hour cache and retry on error."""
+    # Open-Meteo client with a one-hour cache and retry on error 
     cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
     retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
     return openmeteo_requests.Client(session=retry_session)
 
 
-def fetch_forecast(client, config, installation, forecast_days, variables=None): 
-    """Return a DataFrame with one row per hour and one column per variable.
+def fetch_hourly(client, url, installation, variables, first_day, last_day, **params):
+    """Ask an Open-Meteo API for ``variables`` from ``first_day`` 00:00 to ``last_day`` 23:00 UTC.
 
-    The forecast starts at 00:00 UTC today and covers ``forecast_days`` days.
-    The variables are ``variables`` (default: config["hourly"]), with
+    The location, tilt and azimuth come from ``installation``; ``params``
+    adds the rest of the request (e.g. models). Returns one row per hour,
+    indexed by UTC time, one column per variable, with
     global_tilted_irradiance renamed "gti": the irradiance on the panel
     (W/m2), already adjusted for the panel's tilt and azimuth.
-    """
-    variables = variables or config["hourly"]
-    weather = fetch_hourly(client, config["url"], installation, variables,
-                           forecast_days=forecast_days)
-    return weather.rename(columns=RENAMED)
-
-
-def fetch_hourly(client, url, installation, variables, **params):
-    """Ask an Open-Meteo API for ``variables`` at the installation; return hourly_to_frame.
-
-    The location, tilt and azimuth come from ``installation``; ``params`` adds
-    the rest of the request (forecast_days, start_date, models, ...).
     """
     params = {
         "latitude": installation["latitude"],
@@ -75,47 +96,12 @@ def fetch_hourly(client, url, installation, variables, **params):
         "tilt": installation["tilt"],
         "azimuth": installation["azimuth"],
         "hourly": variables,
+        "start_date": first_day.isoformat(),
+        "end_date": last_day.isoformat(),
         **params,
     }
-    responses = client.weather_api(url, params=params)
-    return hourly_to_frame(responses[0].Hourly(), variables)
+    hourly = client.weather_api(url, params=params)[0].Hourly()
 
-
-def days_to_sunday(run_at: pd.Timestamp) -> int:
-    """Days from the day of ``run_at`` (UTC) to the Sunday its forecast ends on.
-
-    7 on Sunday (the next Sunday); otherwise the Sunday of the same week:
-    6 on Monday, ..., 1 on Saturday.
-    """
-    weekday = run_at.weekday()  # Monday = 0, Sunday = 6
-    return 7 if weekday == 6 else 6 - weekday
-
-
-def forecast_window(run_at: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """First and last hour (UTC) a run at ``run_at`` covers.
-
-    Weeks run Monday to Sunday. A run on Sunday forecasts the whole next week,
-    Monday 00:00 to Sunday 23:00. A run on any other day updates the rest of
-    the week, from 00:00 the next day to Sunday 23:00: a run on Tuesday covers
-    Wednesday to Sunday, a run on Saturday covers only Sunday.
-    """
-    day = run_at.normalize()
-    first = day + pd.Timedelta(days=1)
-    last = day + pd.Timedelta(days=days_to_sunday(run_at), hours=23)
-    return first, last
-
-
-def in_window(weather: pd.DataFrame, run_at: pd.Timestamp) -> pd.DataFrame:
-    """Keep the hours of ``weather`` inside forecast_window(run_at)."""
-    first, last = forecast_window(run_at)
-    return weather[(weather.index >= first) & (weather.index <= last)]
-
-
-def hourly_to_frame(hourly, variables):
-    """Turn the hourly block of an Open-Meteo response into a DataFrame.
-
-    One row per hour, indexed by time in UTC, one column per variable.
-    """
     time = pd.date_range(
         start=pd.to_datetime(hourly.Time(), unit="s", utc=True),
         end=pd.to_datetime(hourly.TimeEnd(), unit="s", utc=True),
@@ -123,13 +109,10 @@ def hourly_to_frame(hourly, variables):
         inclusive="left",
         name="time",
     )
-
     # The API returns the variables in the same order they were requested.
-    data = {}
-    for position, name in enumerate(variables):
-        data[name] = hourly.Variables(position).ValuesAsNumpy().astype("float64")
-
-    return pd.DataFrame(data, index=time)
+    data = {name: hourly.Variables(position).ValuesAsNumpy().astype("float64")
+            for position, name in enumerate(variables)}
+    return pd.DataFrame(data, index=time).rename(columns=RENAMED)
 
 
 # --- Transform: turn hourly weather into hourly solar energy ----------------
@@ -160,113 +143,43 @@ def estimate_energy(weather: pd.DataFrame, kwp: float, constants: dict) -> pd.Da
     return result
 
 
-# --- Validate: sanity checks on a forecast before it is saved ---------------
+# --- Validate: sanity checks before saving ----------------------------------
 
 
-def validate(forecast: pd.DataFrame, kwp: float, run_at: pd.Timestamp) -> None:
-    """Raise ValueError describing the first problem found in ``forecast``.
+def validate(frame: pd.DataFrame, kwp: float, first: pd.Timestamp, last: pd.Timestamp) -> None:
+    """Raise ValueError describing the first problem found in ``frame``.
 
-    The forecast must cover exactly forecast_window(run_at).
+    It must have every hour from ``first`` to ``last`` (UTC), one hour at a
+    time, no missing values, no negative irradiance or wind, and energy_kwh
+    from 0 to 1.2 x kwp (output can pass the rated peak slightly on cold,
+    very bright hours). Used for forecasts and for what was produced.
     """
-    check_values(forecast, kwp)
-
-    first, last = forecast_window(run_at)
-    if forecast.index[0] != first or forecast.index[-1] != last:
+    expected = pd.date_range(first, last, freq="h")
+    if not frame.index.equals(expected):
         raise ValueError(
-            f"the forecast does not cover {first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M} UTC"
+            f"the data does not cover {first:%Y-%m-%d %H:%M} to {last:%Y-%m-%d %H:%M} UTC "
+            f"hour by hour ({len(frame)} of {len(expected)} hours)"
         )
-
-
-
-def check_values(frame: pd.DataFrame, kwp: float) -> None:
-    """Checks shared by the forecast and the forecast check.
-
-    Hours continuous, no missing values, weather values in range (see
-    check_ranges), energy_kwh in range.
-    """
-    check_continuous(frame.index)
 
     for column in frame.columns:
         missing = int(frame[column].isna().sum())
         if missing > 0:
             raise ValueError(f"{missing} missing values in {column}")
 
-    check_ranges(frame)
+    for column in NON_NEGATIVE:
+        if column in frame and (frame[column] < 0).any():
+            raise ValueError(f"negative {column}")
 
-    # Output can pass the rated peak slightly on cold, very bright hours.
     max_energy = 1.2 * kwp
     energy = frame["energy_kwh"]
     if (energy < 0).any() or (energy > max_energy).any():
         raise ValueError(f"energy_kwh outside 0 to {max_energy:.2f} kWh")
 
 
-def check_ranges(frame: pd.DataFrame) -> None:
-    """Raise ValueError if a weather column of ``frame`` is outside its range.
-
-    PERCENT_COLUMNS must be 0 to 100, SIGNED_COLUMNS can be anything, and
-    every other weather column must be >= 0. energy_kwh is checked apart.
-    """
-    for column in frame.columns.drop("energy_kwh", errors="ignore"):
-        values = frame[column]
-        if column in PERCENT_COLUMNS:
-            if ((values < 0) | (values > 100)).any():
-                raise ValueError(f"{column} outside 0 to 100")
-        elif column not in SIGNED_COLUMNS:
-            if (values < 0).any():
-                raise ValueError(f"negative {column}")
-
-
-def check_continuous(index: pd.DatetimeIndex) -> None:
-    """Raise ValueError unless ``index`` goes up one hour at a time."""
-    steps = index.to_series().diff().dropna()
-    if not (steps == pd.Timedelta(hours=1)).all():
-        raise ValueError("the hours are not continuous")
-
-
-# --- Load: save a forecast in the solar_forecast table ---------------------
-
-def lead_days(times: pd.DatetimeIndex, run_at: pd.Timestamp) -> pd.Series:
-    """Days between the UTC date of ``run_at`` and the UTC date of each time.
-
-    0 for the hours of the day of the run, 1 for the next day, and so on.
-    """
-    return (times.normalize() - run_at.normalize()).days
-
-
-def insert_forecast(conn, forecast, user_id, model_version, run_at, source="live"):
-    """Insert the forecast of one installation and return the number of rows.
-
-    All rows go in one transaction: either the whole forecast is saved or
-    nothing is. Earlier runs are kept, since the run time is in the key.
-    ``source`` is "live" or "replay".
-
-    Every column of ``forecast`` is saved (the weather variables and
-    energy_kwh); a weather column it does not have is left NULL.
-    """
-    data_columns = list(forecast.columns)
-    columns = ["user_id", "forecast_run_at", "time", "lead_days",
-               *data_columns, "model_version", "source"]
-    leads = lead_days(forecast.index, run_at).tolist()
-    values = float_rows(forecast, data_columns)
-    rows = [
-        (user_id, run_at, time, lead, *row, model_version, source)
-        for time, lead, row in zip(forecast.index, leads, values)
-    ]
-    return write_rows(conn, "solar_forecast", columns, rows)
-
-
-
-def float_rows(frame: pd.DataFrame, columns: list) -> list[list[float]]:
-    """The values of ``columns``, one list of plain Python floats per row."""
-    return frame[columns].astype("float64").to_numpy().tolist()
+# --- Load: store.insert_forecast saves it in the solar_forecast table --------
 
 
 # --- Pipeline: run the stages for every installation -------------------
-
-
-def load_yaml(path: Path) -> dict:
-    with open(path, encoding="utf-8") as file:
-        return yaml.safe_load(file)
 
 
 def main():
@@ -275,26 +188,25 @@ def main():
     installations = load_yaml(CONFIG_DIR / "installations.yaml")["installations"]
 
     # Check the database before asking the API for anything.
-    conn = open_database("solar_forecast", column_names(config["hourly"]))
+    columns = [RENAMED.get(name, name) for name in config["hourly"]]
+    conn = open_database("solar_forecast", columns)
     if conn is None:
         return 1
 
     client = build_client()
     run_at = pd.Timestamp.now(tz="UTC")  # same timestamp for every installation
+    first, last = forecast_window(run_at)
 
     failed = []
     for installation in installations:
         user_id = installation["user_id"]
         kwp = installation["kwp"]
         try:
-            # Today is fetched too (the API starts at 00:00 UTC today); in_window drops it.
-            weather = fetch_forecast(client, config, installation, days_to_sunday(run_at) + 1)
-            weather = in_window(weather, run_at)
+            weather = fetch_hourly(client, config["url"], installation, config["hourly"],
+                                   first.date(), last.date())
             forecast = estimate_energy(weather, kwp, config["constants"])
-            validate(forecast, kwp, run_at)
-            rows = insert_forecast(
-                conn, forecast, user_id, config["model_version"], run_at
-            )
+            validate(forecast, kwp, first, last)
+            rows = insert_forecast(conn, forecast, user_id, config["model_version"], run_at)
             total = forecast["energy_kwh"].sum()
             print(f"{user_id}: {total:.1f} kWh forecast, {rows} rows saved to solar_forecast")
         except Exception as error:

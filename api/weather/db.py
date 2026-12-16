@@ -14,7 +14,7 @@ SCHEMA_FILE = Path(__file__).parents[2] / "database" / "schema.sql"
 
 
 def connect(url=None):
-    """Open a connection to ``url``, or to DATABASE_URL when no url is given."""
+    # Open a connection to ``url``, or to DATABASE_URL when no url is given 
     url = url or os.environ.get("DATABASE_URL")
     if not url:
         raise ValueError(
@@ -26,7 +26,7 @@ def connect(url=None):
 
 
 def ensure_schema(conn):
-    """Create the tables that do not exist yet. Safe to run every time."""
+    # Create the tables that do not exist yet. Safe to run every time 
     # Commits on its own, or becomes a savepoint inside a caller's transaction
     # (the tests run inside one that is always rolled back).
     with conn.transaction():
@@ -34,10 +34,9 @@ def ensure_schema(conn):
 
 
 def check_columns(conn, table, names):
-    """Raise ValueError listing every name in ``names`` that is not a column of ``table``.
-
-    Catches a variable added to the YAML config but not to database/schema.sql.
-    """
+    # Raise ValueError listing every name in ``names`` that is not a column of ``table``
+    # Catches a variable added to the YAML config but not to database/schema.sql 
+     
     rows = conn.execute(
         "SELECT column_name FROM information_schema.columns WHERE table_name = %s",
         (table,),
@@ -52,11 +51,10 @@ def check_columns(conn, table, names):
 
 
 def open_database(table, columns):
-    """Connect, create missing tables and check ``columns`` exist in ``table``.
-
-    Returns the connection, or None after printing one line saying why the
-    database cannot be used.
-    """
+    # Connect, create missing tables and check ``columns`` exist in ``table``.
+    #Returns the connection, or None after printing one line saying why the
+    #database cannot be used.
+    
     try:
         conn = connect()
     except ValueError as error:
