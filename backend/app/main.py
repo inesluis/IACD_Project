@@ -314,8 +314,27 @@ def recompute_day(conn, user_id: str, day: date, selection: list[dict], applianc
     repo.replace_day_recommendations(conn, user_id, day, recommendations, forecast_run_at, first_hour)
 
 
-def with_locks(recs: list[dict]) -> list[dict]:
-    return [{**rec, "locked": energy.is_locked(rec)} for rec in recs]
+def with_locks(user_id: str, recs: list[dict]) -> list[dict]:
+    """``recs`` as the screens show them: locked or not, and for those still open
+    the sun share of their hours under the newest forecast."""
+    shown = []
+    for rec in recs:
+        locked = energy.is_locked(rec)
+        share = {} if locked else current_share(user_id, rec)
+        shown.append({**rec, **share, "locked": locked})
+    return shown
+
+
+def current_share(user_id: str, rec: dict) -> dict:
+    # shortcut: each cycle on its own, without what another machine takes in the
+    # same hours; the optimizer's joint numbers come back on the next recompute.
+    solar, source = energy.solar_for_day(rec["date"], user_id)
+    base = dummy.baseline_kwh(rec["date"])
+    if source is None or base is None:
+        return {}
+    power = rec["energy_kwh"] / (rec["end_hour"] - rec["start_hour"])
+    covered = sum(min(power, max(solar[h] - base[h], 0.0)) for h in range(rec["start_hour"], rec["end_hour"]))
+    return {"solar_share": round(min(covered / rec["energy_kwh"], 1.0), 2)}
 
 
 @app.post("/api/weeks/{week_start}/recommendations")
@@ -337,7 +356,7 @@ def make_recommendations(week_start: date, user_id: str = Depends(current_user),
 @app.get("/api/weeks/{week_start}/recommendations")
 def week_recommendations(week_start: date, user_id: str = Depends(current_user), conn=Depends(get_conn)):
     week = dummy.week_days(_check_week(week_start))
-    return with_locks(repo.get_recommendations(conn, user_id, week[0], week[-1]))
+    return with_locks(user_id, repo.get_recommendations(conn, user_id, week[0], week[-1]))
 
 
 @app.post("/api/recommendations/{rec_id}/decision")
@@ -448,7 +467,7 @@ def day_view(day: date, user_id: str = Depends(current_user), conn=Depends(get_c
     solar, solar_source = energy.solar_for_day(day, user_id)
     usual_load = dummy.baseline_kwh(day) or [0.0] * 24
     shown = []
-    for rec in with_locks(recs):
+    for rec in with_locks(user_id, recs):
         # A cycle that is not followed is drawn at the hour it really runs.
         start, end = (dummy.usual_cycle(rec) if rec["status"] == "rejected"
                       else (rec["start_hour"], rec["end_hour"]))

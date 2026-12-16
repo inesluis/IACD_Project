@@ -229,8 +229,8 @@ the Sunday that precedes it, then restart the API:
 
 "Atualizar previsão" fetches a new forecast (from tomorrow to Sunday). The saved
 recommendations only change if the client accepts the better hours it offers.
-`.github/workflows/atualizar-dados.yml` does the fetch every 6 hours and fills
-the simulated consumption; it needs that file on `main` and the repository
+`.github/workflows/atualizar-dados.yml` fills the simulated consumption every
+hour and fetches the forecast every 6 hours; it needs that file on `main` and the repository
 secret `DATABASE_URL`.
 
 ## Monitoring
@@ -254,8 +254,8 @@ by default `solarcast`). The screen "SolarCast - Monitorização da Plataforma" 
 whether the API, the database and the simulator are running, how old the last
 consumption reading and solar forecast are, and the API's requests, errors and
 response time (95th percentile), the solar energy used each day with and
-without the recommendations, and how the recommendations were answered. It raises an alert when the simulator stops for
-3 minutes, when tomorrow has no solar forecast, or when the API is down.
+without the recommendations, and how the recommendations were answered. It raises an alert when no consumption was
+written for 2 hours, when tomorrow has no solar forecast, or when the API is down.
 
 Prometheus reads the API at `/metrics` on port 8000 of this computer; the rest
 Grafana reads from the database. The files are in `monitoring/`.

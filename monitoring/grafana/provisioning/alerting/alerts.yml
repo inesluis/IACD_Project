@@ -15,7 +15,7 @@
      "noDataState": "Alerting",
      "execErrState": "Alerting",
      "annotations": {
-      "summary": "Sem novas leituras de consumo há mais de 3 minutos."
+      "summary": "Sem novas leituras de consumo há mais de 2 horas."
      },
      "data": [
       {
@@ -44,7 +44,7 @@
           "evaluator": {
            "type": "gt",
            "params": [
-            180
+            7200
            ]
           }
          }

@@ -184,7 +184,7 @@
      "refId": "A",
      "format": "table",
      "rawQuery": true,
-     "rawSql": "SELECT CASE WHEN coalesce(extract(epoch FROM now() - max(updated_at)), 86400) < 180 THEN 1 ELSE 0 END AS ok FROM consumption_actual"
+     "rawSql": "SELECT CASE WHEN coalesce(extract(epoch FROM now() - max(updated_at)), 86400) < 7200 THEN 1 ELSE 0 END AS ok FROM consumption_actual"
     }
    ],
    "fieldConfig": {
@@ -288,7 +288,7 @@
        },
        {
         "color": "red",
-        "value": 180
+        "value": 7200
        }
       ]
      }

@@ -330,3 +330,11 @@ def test_newer_forecast_is_offered_and_only_changes_if_accepted(monkeypatch, was
     repo.follow_forecast(conn, saved()[0]["id"], old_run)
     repo.follow_forecast(conn, saved()[0]["id"], new_run, offer["changes"][0]["new"])  # "Mudar"
     assert saved()[0]["start_hour"] >= 13 and saved()[0]["status"] == "accepted"
+
+
+def test_open_recommendation_shows_the_share_of_the_newest_forecast(monkeypatch):
+    rec = {"date": DAY, "start_hour": 10, "end_hour": 12, "energy_kwh": 1.0, "solar_share": 1.0}
+    monkeypatch.setattr(energy, "is_locked", lambda r, now=None: False)
+    monkeypatch.setattr(energy, "solar_for_day", lambda day, user: ([0.25] * 24, "forecast"))
+    monkeypatch.setattr(dummy, "baseline_kwh", lambda day: [0.0] * 24)
+    assert main.with_locks("test_user", [rec])[0]["solar_share"] == 0.5

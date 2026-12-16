@@ -5,7 +5,8 @@ name: Atualizar dados
 
 on:
   schedule:
-    - cron: "0 */6 * * *"  # every 6 hours, UTC
+    - cron: "7 * * * *"    # every hour: simulated consumption
+    - cron: "0 */6 * * *"  # every 6 hours (UTC): weather forecast too
   workflow_dispatch:        # and by hand, from the Actions tab
 
 jobs:
@@ -24,6 +25,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Weather forecast (tomorrow to Sunday)
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 */6 * * *'
         run: python -m api.weather.solar_forecast
       - name: Simulated consumption up to now
         if: always()
