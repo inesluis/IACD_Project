@@ -33,12 +33,12 @@ COMPANY_WORDS = frozenset(
 
 
 def normalize_model(text):
-    """Uppercase letters and digits only: "F4WV-308 s4w" -> "F4WV308S4W"."""
+    # Uppercase letters and digits only: "F4WV-308 s4w" -> "F4WV308S4W" 
     return re.sub(r"[^A-Z0-9]", "", text.upper())
 
 
 def normalize_brand(text):
-    """Lowercase, no accents or punctuation, no trailing company words."""
+    # Lowercase, no accents or punctuation, no trailing company words 
     text = unicodedata.normalize("NFKD", text)
     text = "".join(char for char in text if not unicodedata.combining(char))
     # Dots are dropped, not turned into spaces, so "S.A." becomes "sa".
@@ -69,7 +69,7 @@ class Match:
 
 
 def score_model(wanted, candidate):
-    """Similarity of two normalised model names, from 0 to 1."""
+    # Similarity of two normalised model names, from 0 to 1 
     if wanted == candidate:
         return 1.0
     score = difflib.SequenceMatcher(None, wanted, candidate).ratio()
@@ -80,7 +80,7 @@ def score_model(wanted, candidate):
 
 
 def _brand_names(conn, appliance_type):
-    """{brand_key: display name}, the display name being the most common spelling."""
+    # {brand_key: display name}, the display name being the most common spelling
     rows = conn.execute(
         "SELECT brand_key, brand, count(*) AS n FROM appliance_model "
         "WHERE appliance_type = %s GROUP BY brand_key, brand "
@@ -106,7 +106,7 @@ def suggest_brands(brand_key, names, limit=5):
 
 
 def find_match(conn, appliance_type, brand, model, config=None):
-    """The catalogue model of ``appliance_type`` and ``brand`` closest to ``model``."""
+    # The catalogue model of ``appliance_type`` and ``brand`` closest to ``model`` 
     if config is None:
         # Imported here, not at the top: eprel_sync imports this module for the names.
         from api.appliances.eprel_sync import load_config
@@ -149,12 +149,12 @@ def find_match(conn, appliance_type, brand, model, config=None):
 
 
 def list_brands(conn, appliance_type):
-    """The brands with models of ``appliance_type``, one name per brand, sorted."""
+    # The brands with models of ``appliance_type``, one name per brand, sorted 
     return sorted(_brand_names(conn, appliance_type).values(), key=str.casefold)
 
 
 def list_models(conn, appliance_type, brand):
-    """The models of ``brand`` and ``appliance_type``, with their main figures."""
+    # The models of ``brand`` and ``appliance_type``, with their main figures
     with conn.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             "SELECT registration_number, model_identifier, energy_class, energy_kwh_cycle, "
@@ -168,7 +168,7 @@ def list_models(conn, appliance_type, brand):
 # ---------------------------------------------------------------- User appliances
 
 def add_appliance(conn, user_id, appliance_type, brand, model, quantity=1):
-    """Match ``brand``/``model`` and store it for ``user_id``. Returns (id, Match)."""
+    # Match ``brand``/``model`` and store it for ``user_id``. Returns (id, Match)
     if quantity < 1:
         raise ValueError("quantity must be at least 1")
     match = find_match(conn, appliance_type, brand, model)
@@ -185,14 +185,14 @@ def add_appliance(conn, user_id, appliance_type, brand, model, quantity=1):
 
 
 def remove_appliance(conn, appliance_id):
-    """Delete one user appliance. True if it existed."""
+    # Delete one user appliance. True if it existed
     with conn.transaction():
         cursor = conn.execute("DELETE FROM user_appliance WHERE id = %s", (appliance_id,))
     return cursor.rowcount == 1
 
 
 def list_user_appliances(conn, user_id):
-    """The appliances of ``user_id`` with their matched model, by type."""
+    # The appliances of ``user_id`` with their matched model, by type 
     with conn.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             "SELECT u.id, u.appliance_type, u.input_brand, u.input_model, "

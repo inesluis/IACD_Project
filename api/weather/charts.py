@@ -26,7 +26,7 @@ WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 
 
 def style_hourly_axes(ax, xlabel):
-    """Axes for a chart of the 24 hours of a day: kWh from 0, recessive grid, no box."""
+    # Axes for a chart of the 24 hours of a day: kWh from 0, recessive grid, no box 
     ax.set_xlabel(xlabel, color=TEXT_SECONDARY)
     ax.set_ylabel("Energia (kWh)", color=TEXT_SECONDARY)
     ax.set_xticks(range(0, 24, 2))
@@ -42,7 +42,7 @@ def style_hourly_axes(ax, xlabel):
 
 
 def save_chart(fig, filename):
-    """Save ``fig`` as data/plots/<filename> and return the path."""
+    # Save ``fig`` as data/plots/<filename> and return the path 
     PLOT_DIR.mkdir(parents=True, exist_ok=True)
     path = PLOT_DIR / filename
     fig.savefig(path, dpi=150)
@@ -50,14 +50,14 @@ def save_chart(fig, filename):
 
 
 def percent_difference(forecast_kwh, produced_kwh):
-    """How far produced is from forecast, e.g. "-9%"; "n/a" with no forecast energy."""
+    # How far produced is from forecast, e.g. "-9%"; "n/a" with no forecast energy
     if forecast_kwh > 0:
         return f"{(produced_kwh - forecast_kwh) / forecast_kwh:+.0%}"
     return "n/a"
 
 
 def plot_day(day, user_id, kwp):
-    """Draw the hourly energy of one day and return the matplotlib figure."""
+    # Draw the hourly energy of one day and return the matplotlib figure
     date = day.index[0].date()
     total = day["energy_kwh"].sum()
     peak_time = day["energy_kwh"].idxmax()
@@ -82,10 +82,9 @@ def plot_day(day, user_id, kwp):
 
 
 def plot_check(day, user_id, kwp, run_at, replay):
-    """Draw forecast vs produced energy for one day and return the figure.
-
-    day: 24 rows indexed by UTC time, columns forecast_kwh and produced_kwh.
-    """
+    # Draw forecast vs produced energy for one day and return the figure 
+    # day: 24 rows indexed by UTC time, columns forecast_kwh and produced_kwh 
+   
     date_ = day.index[0].date()
     lead = (date_ - run_at.date()).days
     forecast_total = day["forecast_kwh"].sum()

@@ -118,7 +118,7 @@ def _number(value, kind):
 
 
 def _date(value):
-    """[y, m, d] -> date. None for anything else, and for EPREL's "no end" years (9999)."""
+    # [y, m, d] -> date. None for anything else, and for EPREL's "no end" years (9999) 
     if not isinstance(value, list) or len(value) != 3:
         return None
     try:
@@ -133,7 +133,7 @@ def _text(value):
 
 
 def missing_required(record):
-    """The first required field that is absent or blank, or None."""
+    # The first required field that is absent or blank, or None 
     for field in REQUIRED_FIELDS:
         value = record.get(field)
         if value is None or (isinstance(value, str) and not value.strip()):
@@ -142,7 +142,7 @@ def missing_required(record):
 
 
 def missing_fields(record, mapping):
-    """Typed columns of ``mapping`` that have no value in ``record``."""
+    # Typed columns of ``mapping`` that have no value in ``record`` 
     return [
         column for column, kind in TYPED_COLUMNS.items()
         if column in mapping and _number(get_path(record, mapping[column]), kind) is None
@@ -150,7 +150,7 @@ def missing_fields(record, mapping):
 
 
 def to_row(record, group, appliance_type, mapping, fetched_at):
-    """One appliance_model row (a tuple in MODEL_COLUMNS order) from an EPREL record."""
+    # One appliance_model row (a tuple in MODEL_COLUMNS order) from an EPREL record 
     brand = str(record["supplierOrTrademark"]).strip()
     model = str(record["modelIdentifier"]).strip()
     row = {
@@ -183,7 +183,7 @@ class EprelAuthError(Exception):
 
 
 class RateLimiter:
-    """Spaces calls to wait() at least 1/per_second apart, across threads."""
+    # Spaces calls to wait() at least 1/per_second apart, across threads 
 
     def __init__(self, per_second, clock=time.monotonic, sleep=time.sleep):
         self.interval = 1.0 / per_second
@@ -270,16 +270,15 @@ def iter_group_pages(session, api, api_key, group, limiter, sleep=time.sleep):
 # ---------------------------------------------------------------- Load
 
 def save_rows(conn, rows):
-    """Insert or update appliance_model rows. Returns how many were written."""
+    # Insert or update appliance_model rows. Returns how many were written 
     return write_rows(conn, "appliance_model", MODEL_COLUMNS, rows,
                       conflict=("registration_number",))
 
 
 def save_page(conn, rows):
-    """Save one page; if the database refuses it, save row by row.
-
-    Returns (saved, refused): a bad row costs only itself, not the page.
-    """
+    # Save one page; if the database refuses it, save row by row.
+    # Returns (saved, refused): a bad row costs only itself, not the page.
+      
     try:
         return save_rows(conn, rows), 0
     except (psycopg.DataError, psycopg.IntegrityError):
@@ -293,7 +292,7 @@ def save_page(conn, rows):
 
 
 def sync_group(conn, session, api, api_key, group, appliance_type, mapping, limiter):
-    """Download one group and save it page by page. Returns the counts."""
+    # Download one group and save it page by page. Returns the counts 
     fetched_at = datetime.now(timezone.utc)
     stats = {"read": 0, "saved": 0, "skipped": 0, "missing": Counter()}
     for records in iter_group_pages(session, api, api_key, group, limiter):
@@ -322,10 +321,9 @@ def sync_group(conn, session, api, api_key, group, appliance_type, mapping, limi
 # ---------------------------------------------------------------- Pipeline
 
 def select_groups(config, groups=None, types=None):
-    """(group, appliance_type, mapping) for the chosen groups/types, or all.
-
-    Raises ValueError naming the valid choices when a name is unknown.
-    """
+    # (group, appliance_type, mapping) for the chosen groups/types, or all 
+    # Raises ValueError naming the valid choices when a name is unknown 
+     
     everything = [
         (group, appliance_type, mapping)
         for appliance_type, spec in config["types"].items()

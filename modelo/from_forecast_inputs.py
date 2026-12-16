@@ -1,4 +1,4 @@
-"""Backward-compatible entry point for running the forecast-backed optimizer."""
+# Backward-compatible entry point for running the forecast-backed optimizer 
 
 import sys
 from pathlib import Path

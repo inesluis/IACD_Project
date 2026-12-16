@@ -30,7 +30,7 @@ HOUR = timedelta(hours=1)
 
 
 def load_history(profile=PROFILE, data_dir=DATA_DIR):
-    """The household's real days as {date: [24 x {column: kWh}]}."""
+    # The household's real days as {date: [24 x {column: kWh}]} 
     base = pd.read_csv(data_dir / "carga_base.csv", parse_dates=["Datetime"],
                        index_col="Datetime")[profile]
     events = pd.read_csv(data_dir / "eventos.csv", parse_dates=["inicio"])
@@ -51,24 +51,23 @@ def load_history(profile=PROFILE, data_dir=DATA_DIR):
 
 
 def source_day(history, user_id, day: date) -> date:
-    """The real day that ``day`` copies: same month and weekday."""
+    # The real day that ``day`` copies: same month and weekday 
     candidates = sorted(d for d in history
                         if (d.month, d.weekday()) == (day.month, day.weekday()))
     return random.Random(f"{user_id}|{day}").choice(candidates)
 
 
 def day_values(history, user_id, day: date) -> list[dict]:
-    """The 24 hours of consumption of one day (hour 0 = 00:00 to 01:00 UTC)."""
+    # The 24 hours of consumption of one day (hour 0 = 00:00 to 01:00 UTC) 
     rng = random.Random(f"{user_id}|{day}|noise")
     return [{**values, "base_kwh": values["base_kwh"] * rng.uniform(1 - NOISE, 1 + NOISE)}
             for values in history[source_day(history, user_id, day)]]
 
 
 def rows_between(history, user_id, since: datetime, now: datetime) -> list[tuple]:
-    """(time, *COLUMNS) for every hour from ``since`` up to ``now``.
-
-    ``time`` is the end of the hour, like the solar tables.
-    """
+    # (time, *COLUMNS) for every hour from ``since`` up to ``now`` 
+    # ``time`` is the end of the hour, like the solar tables 
+     
     start = since.replace(minute=0, second=0, microsecond=0)
     rows, days = [], {}
     while start < now:
@@ -96,7 +95,7 @@ def write_rows(conn, user_id, rows, now):
 
 
 def read_day(conn, user_id, day: date) -> dict[str, list[float]]:
-    """One list of 24 values per column; hours not simulated are 0."""
+    # One list of 24 values per column; hours not simulated are 0
     start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     result = {column: [0.0] * 24 for column in COLUMNS}
     rows = conn.execute(
@@ -112,10 +111,9 @@ def read_day(conn, user_id, day: date) -> dict[str, list[float]]:
 
 
 def read_baseline(conn, user_id, day: date, today: date, days=30) -> list[float] | None:
-    """Usual base load of each hour (R-06): the mean of the last ``days`` full days.
-
-    Weekdays and weekends are apart. None when some hour has no history.
-    """
+    # Usual base load of each hour (R-06): the mean of the last ``days`` full days 
+    # Weekdays and weekends are apart. None when some hour has no history 
+    
     end = datetime(today.year, today.month, today.day, tzinfo=timezone.utc)
     hour_start = "(time - interval '1 hour') AT TIME ZONE 'UTC'"
     rows = conn.execute(

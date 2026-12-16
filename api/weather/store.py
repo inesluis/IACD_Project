@@ -13,7 +13,7 @@ ACTUAL_COLUMNS = ["gti", "temperature_2m", "wind_speed_10m"]
 
 
 def float_rows(frame: pd.DataFrame, columns: list) -> list[list[float]]:
-    """The values of ``columns``, one list of plain Python floats per row."""
+    # The values of ``columns``, one list of plain Python floats per row 
     return frame[columns].astype("float64").to_numpy().tolist()
 
 
@@ -76,7 +76,7 @@ def latest_run(conn, user_id, since, before):
 
 
 def forecast_energy(conn, user_id, run_at, source, first, last):
-    """energy_kwh of one run from ``first`` to ``last`` (UTC, both included), indexed by time."""
+    # energy_kwh of one run from ``first`` to ``last`` (UTC, both included), indexed by time 
     rows = conn.execute(
         "SELECT time, energy_kwh FROM solar_forecast"
         " WHERE user_id = %s AND source = %s AND forecast_run_at = %s"

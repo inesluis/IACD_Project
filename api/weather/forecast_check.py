@@ -57,13 +57,13 @@ from api.weather.store import (
 
 
 def check_day_is_over(day, today):
-    """Raise ValueError unless ``day`` (UTC) is over, so its data is complete."""
+    # Raise ValueError unless ``day`` (UTC) is over, so its data is complete 
     if day >= today:
         raise ValueError(f"{day} is not over yet")
 
 
 def check_replay_sunday(sunday, today):
-    """Raise ValueError unless ``sunday`` is a Sunday whose whole next week is over."""
+    # Raise ValueError unless ``sunday`` is a Sunday whose whole next week is over
     if sunday.weekday() != 6:
         raise ValueError(f"{sunday} is not a Sunday")
     last_day = sunday + timedelta(days=7)
@@ -90,7 +90,7 @@ def fetch_actual_weather(client, config, installation, first_day, last_day):
 
 
 def fetch_replay_weather(client, config, installation, sunday):
-    """The forecast weather of ``sunday`` for Monday 00:00 to Sunday 23:00, from previous runs."""
+    # The forecast weather of ``sunday`` for Monday 00:00 to Sunday 23:00, from previous runs 
     names = [f"{name}_previous_day{k}" for name in config["hourly"] for k in range(1, 8)]
     raw = fetch_hourly(client, config["check"]["previous_runs_url"], installation, names,
                        sunday + timedelta(days=1), sunday + timedelta(days=7))
@@ -114,7 +114,7 @@ def pick_lead_columns(raw, sunday, variables):
 
 
 def hours_of(frame, day):
-    """The rows of ``frame`` that fall on ``day`` (UTC)."""
+    # The rows of ``frame`` that fall on ``day`` (UTC) 
     return frame[frame.index.date == day]
 
 
@@ -153,7 +153,7 @@ def forecast_in_force(conn, user_id, day):
 
 
 def summary_line(user_id, day, forecast_kwh, produced_kwh, chart_path):
-    """One line comparing the daily totals, e.g. "... (-9%), chart <path>"."""
+    # One line comparing the daily totals, e.g. "... (-9%), chart <path>" 
     return (
         f"{user_id} {day}: forecast {forecast_kwh:.1f} kWh, "
         f"produced {produced_kwh:.1f} kWh "
@@ -162,7 +162,7 @@ def summary_line(user_id, day, forecast_kwh, produced_kwh, chart_path):
 
 
 def report_day(installation, day, forecast_kwh, produced_kwh, run_at, replay):
-    """Save the chart of one installation and day; return the summary line."""
+    # Save the chart of one installation and day; return the summary line
     user_id = installation["user_id"]
     both = pd.DataFrame({"forecast_kwh": forecast_kwh, "produced_kwh": produced_kwh})
 
