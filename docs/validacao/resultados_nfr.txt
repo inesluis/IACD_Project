@@ -1,0 +1,55 @@
+Measured 2026-12-16 20:10 UTC, API at http://127.0.0.1:8000
+
+NFR-02 no recommendation from missing or invalid data: 9 of 9 as required
+  OK   no forecast saved for the day -> ForecastUnavailable: No saved solar forecast covers 2027-03-01 for demo_coimbra.
+  OK   forecast with 23 of 24 hours -> ForecastUnavailable: The saved solar forecast for 2026-12-18 does not contain 24 consecutive UTC hours.
+  OK   database unreachable -> ForecastUnavailable: Could not read the solar forecast database: connection timeout expired
+  OK   no consumption history -> ForecastUnavailable: No consumption history yet; start the simulator.
+  OK   machine does not fit in the hours left -> ScheduleUnavailable: Já não há horas livres hoje para as máquinas escolhidas.
+  OK   weather data with an hour missing -> ValueError: the data does not cover 2026-12-18 00:00 to 2026-12-18 23:00 UTC hour by hour (23 of 24 hours)
+  OK   weather data with an empty value -> ValueError: 1 missing values in energy_kwh
+  OK   negative energy -> ValueError: energy_kwh outside 0 to 4.20 kWh
+  OK   energy above what the panels can give -> ValueError: energy_kwh outside 0 to 4.20 kWh
+
+NFR-06 only the authenticated owner: 38 of 38 as required
+  OK   GET /api/me (no token) -> HTTP 401
+  OK   GET /api/me (false token) -> HTTP 401
+  OK   PUT /api/me (no token) -> HTTP 401
+  OK   PUT /api/me (false token) -> HTTP 401
+  OK   GET /api/dashboard (no token) -> HTTP 401
+  OK   GET /api/dashboard (false token) -> HTTP 401
+  OK   GET /api/appliances/search (no token) -> HTTP 401
+  OK   GET /api/appliances/search (false token) -> HTTP 401
+  OK   GET /api/me/appliances (no token) -> HTTP 401
+  OK   GET /api/me/appliances (false token) -> HTTP 401
+  OK   POST /api/me/appliances (no token) -> HTTP 401
+  OK   POST /api/me/appliances (false token) -> HTTP 401
+  OK   PUT /api/me/appliances/{appliance_id} (no token) -> HTTP 401
+  OK   PUT /api/me/appliances/{appliance_id} (false token) -> HTTP 401
+  OK   DELETE /api/me/appliances/{appliance_id} (no token) -> HTTP 401
+  OK   DELETE /api/me/appliances/{appliance_id} (false token) -> HTTP 401
+  OK   GET /api/weeks/current (no token) -> HTTP 401
+  OK   GET /api/weeks/current (false token) -> HTTP 401
+  OK   GET /api/weeks/{week_start}/selection (no token) -> HTTP 401
+  OK   GET /api/weeks/{week_start}/selection (false token) -> HTTP 401
+  OK   PUT /api/weeks/{week_start}/selection (no token) -> HTTP 401
+  OK   PUT /api/weeks/{week_start}/selection (false token) -> HTTP 401
+  OK   POST /api/weeks/{week_start}/recommendations (no token) -> HTTP 401
+  OK   POST /api/weeks/{week_start}/recommendations (false token) -> HTTP 401
+  OK   GET /api/weeks/{week_start}/recommendations (no token) -> HTTP 401
+  OK   GET /api/weeks/{week_start}/recommendations (false token) -> HTTP 401
+  OK   POST /api/recommendations/{rec_id}/decision (no token) -> HTTP 401
+  OK   POST /api/recommendations/{rec_id}/decision (false token) -> HTTP 401
+  OK   POST /api/days/{day}/suggestion (no token) -> HTTP 401
+  OK   POST /api/days/{day}/suggestion (false token) -> HTTP 401
+  OK   GET /api/days/{day} (no token) -> HTTP 401
+  OK   GET /api/days/{day} (false token) -> HTTP 401
+  OK   POST /api/days/{day}/refresh (no token) -> HTTP 401
+  OK   POST /api/days/{day}/refresh (false token) -> HTTP 401
+  OK   GET /api/history (no token) -> HTTP 401
+  OK   GET /api/history (false token) -> HTTP 401
+  OK   GET /api/history/{day} (no token) -> HTTP 401
+  OK   GET /api/history/{day} (false token) -> HTTP 401
+
+NFR-01 traceability: 39 of 39 recommendations lead to their forecast and model version
+  (the time range of the consumption history used is not stored: criterion only partly met)
