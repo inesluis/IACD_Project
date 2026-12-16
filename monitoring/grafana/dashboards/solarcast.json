@@ -164,7 +164,7 @@
   },
   {
    "type": "stat",
-   "title": "Simulador de Consumo",
+   "title": "Consumo da Casa",
    "datasource": {
     "type": "grafana-postgresql-datasource",
     "uid": "solarcast-db"
@@ -196,11 +196,11 @@
        "type": "value",
        "options": {
         "1": {
-         "text": "Operacional",
+         "text": "Em dia",
          "color": "green"
         },
         "0": {
-         "text": "Inativo",
+         "text": "Em atraso",
          "color": "red"
         }
        }

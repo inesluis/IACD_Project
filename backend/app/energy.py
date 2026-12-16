@@ -67,13 +67,20 @@ def day_summary(solar, consumption, usual, tariff) -> dict:
     ``usual``: the same day with every cycle at its usual hour.
     """
     from_sun = self_used(solar, consumption)
-    gain = from_sun - self_used(solar, usual)
+    usual_from_sun = self_used(solar, usual)
+    gain = from_sun - usual_from_sun
     total = sum(consumption)
+    produced = sum(solar)
     return {
         "consumed_kwh": round(total, 2),
         "from_sun_kwh": round(from_sun, 2),
         "from_grid_kwh": round(total - from_sun, 2),
         "gain_kwh": round(gain, 2),
+        # Self-consumption as a share of what the panels produce: with the
+        # recommendations and, "usual_", without them.
+        "from_sun_share": from_sun / produced if produced else None,
+        "usual_from_sun_kwh": round(usual_from_sun, 2),
+        "usual_from_sun_share": usual_from_sun / produced if produced else None,
         "saved_eur": None if tariff is None else round(from_sun * tariff, 2),
         "gain_eur": None if tariff is None else round(gain * tariff, 2),
     }

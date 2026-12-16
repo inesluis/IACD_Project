@@ -147,7 +147,13 @@ function DayPanel({ date, weekStart, isToday }) {
 
       <Box sx={{ display: 'grid', gap: 2, mb: 3, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
         <StatCard label="Energia do sol" value={kwh(summary.from_sun_kwh)}
-          hint={`de ${kwh(summary.consumed_kwh)} consumidos`} />
+          hint={<>
+            de {kwh(summary.consumed_kwh)} consumidos
+            {summary.from_sun_share != null && (
+              <><br />{percent(summary.from_sun_share)} da produção dos painéis
+                <br />sem recomendações: {kwh(summary.usual_from_sun_kwh)} ({percent(summary.usual_from_sun_share)})</>
+            )}
+          </>} />
         <StatCard label="Energia da rede" value={kwh(summary.from_grid_kwh)} />
         <StatCard label="Poupança com o sol"
           value={summary.saved_eur == null ? '—' : eur(summary.saved_eur)}

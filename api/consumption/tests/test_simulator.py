@@ -176,6 +176,10 @@ def test_accepting_a_sunny_hour_uses_more_sun():
     summary = energy.day_summary(solar, moved, usual, 0.2)
     assert (summary["from_sun_kwh"], summary["gain_kwh"], summary["gain_eur"]) == (2.0, 1.0, 0.2)
     assert summary["from_grid_kwh"] == 11.0
+    assert summary["usual_from_sun_kwh"] == 1.0
+    assert summary["from_sun_share"] == pytest.approx(2.0 / sum(solar))
+    assert summary["usual_from_sun_share"] == pytest.approx(1.0 / sum(solar))
+    assert energy.day_summary([0.0] * 24, moved, usual, 0.2)["from_sun_share"] is None
 
 
 def test_an_hour_that_has_started_is_locked():

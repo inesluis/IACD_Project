@@ -1,0 +1,4 @@
+# NFR-03, weather source failure - 2026-12-16 20:42 UTC, local database, function level
+demo_coimbra: FAILED - failed to request 'https://api.open-meteo.com/v1/forecast': HTTPSConnectionPool(host='api.open-meteo.com', port=443): Max retries exceeded with url: /v1/forecast?latitude=40.2069&longitude=-8.42&tilt=30&azimuth=0&hourly=temperature_2m&hourly=global_tilted_irradiance&hourly=wind_speed_10m&start_date=2026-12-17&end_date=2026-12-20&format=flatbuffers (Caused by ProxyError('Unable to connect to proxy', NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x00000296AAA81A90>: Failed to establish a new connection: [WinError 10061] Nenhuma ligação pôde ser feita porque o computador de destino\r\nas recusou ativamente')))
+API answer: HTTP 503 - Não foi possível ir buscar a previsão. Tenta daqui a pouco.
+NFR-03 weather source failure: signalled
