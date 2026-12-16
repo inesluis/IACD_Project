@@ -326,7 +326,11 @@ recommendations only change if the client accepts the better hours it offers.
 `.github/workflows/atualizar-dados.yml` fills the simulated consumption every
 hour and fetches the forecast every 6 hours; it needs that file on `main` and the repository
 secret `DATABASE_URL`. It runs the code of `main`, with Python 3.12 and
-`requirements.lock`, like the Docker images.
+`requirements.lock`, like the Docker images. One run at a time, stopped after
+10 minutes (a normal one takes under a minute). Requests to Open-Meteo give up
+after 10 s without connecting or 30 s without an answer (`HTTP_TIMEOUT` in
+`api/weather/solar_forecast.py`), so a stalled connection fails with its
+cause instead of hanging.
 
 ## Monitoring
 

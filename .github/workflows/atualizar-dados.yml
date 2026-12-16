@@ -9,12 +9,25 @@ on:
     - cron: "0 */6 * * *"  # every 6 hours (UTC): weather forecast too
   workflow_dispatch:        # and by hand, from the Actions tab
 
+# One run at a time: a run that starts while another is still writing waits
+# for it instead of writing to the shared database at the same time.
+concurrency:
+  group: atualizar-dados
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    # A normal run takes under a minute. Without a limit, a stuck run is only
+    # stopped by GitHub after 6 hours (it happened on 16/12/2026: a request to
+    # Open-Meteo hung).
+    timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       USER_ID: demo_coimbra
+      # Show each print in the log at once: buffered, the output of a stuck or
+      # cancelled step is lost.
+      PYTHONUNBUFFERED: "1"
     steps:
       # The code of the branch the workflow runs from (main, for the schedule).
       - uses: actions/checkout@v4

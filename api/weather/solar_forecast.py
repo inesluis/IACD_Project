@@ -74,6 +74,14 @@ def day_hours(day: date) -> tuple[pd.Timestamp, pd.Timestamp]:
 # --- Extract: hourly weather from Open-Meteo ---------------------------------
 
 
+# Seconds to wait for Open-Meteo: to connect, then for each part of the answer.
+# Without it a stalled connection waits forever: on 16/12/2026 a GitHub Actions
+# run hung for over 11 minutes in this request. A timeout is retried like
+# any connection error (build_client), then the installation fails with its
+# cause, which the pipeline reports (NFR-03).
+HTTP_TIMEOUT = (10, 30)
+
+
 def build_client() -> openmeteo_requests.Client:
     # Open-Meteo client with a one-hour cache and retry on error 
     cache_session = requests_cache.CachedSession(".cache", expire_after=3600)
@@ -100,7 +108,7 @@ def fetch_hourly(client, url, installation, variables, first_day, last_day, **pa
         "end_date": last_day.isoformat(),
         **params,
     }
-    hourly = client.weather_api(url, params=params)[0].Hourly()
+    hourly = client.weather_api(url, params=params, timeout=HTTP_TIMEOUT)[0].Hourly()
 
     time = pd.date_range(
         start=pd.to_datetime(hourly.Time(), unit="s", utc=True),
