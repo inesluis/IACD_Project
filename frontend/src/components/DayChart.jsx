@@ -5,6 +5,7 @@ import {
 import { Box, Typography } from '@mui/material'
 import { colors } from '../theme.js'
 import { hourLabel, kwh } from '../utils/format.js'
+import { WeatherCredit } from './common.jsx'
 
 const BLOCK_STYLE = {
   pending: { fill: '#7e57c2', fillOpacity: 0.3, stroke: '#5e35b1', strokeDasharray: undefined },
@@ -83,6 +84,7 @@ export default function DayChart({ hourly, recommendations = [], consumedLabel =
           Blocos A, B, …: máquinas (roxo = por decidir, verde = aceite, cinzento = rejeitada, à hora habitual).
         </Typography>
       )}
+      <WeatherCredit />
     </>
   )
 }

@@ -7,7 +7,7 @@ import {
 } from 'recharts'
 import { api } from '../api/client.js'
 import { useMe } from '../auth/AuthContext.jsx'
-import { ErrorAlert, Loading, PageHeader, Section, StatCard } from '../components/common.jsx'
+import { ErrorAlert, Loading, PageHeader, Section, StatCard, WeatherCredit } from '../components/common.jsx'
 import { colors } from '../theme.js'
 import { eur, kwh, shortDate } from '../utils/format.js'
 
@@ -79,6 +79,7 @@ export default function HomePage() {
                   stroke={colors.consumption} strokeWidth={2} />
               </ComposedChart>
             </ResponsiveContainer>
+            <WeatherCredit />
           </Section>
         </>
       )}
