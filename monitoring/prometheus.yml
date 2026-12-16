@@ -2,7 +2,8 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  # The API runs on the host (uvicorn), not in docker compose.
+  # The API container, by its compose service name (docker-compose.yml).
+  # An API started by hand on the host (uvicorn) is not monitored.
   - job_name: backend
     static_configs:
-      - targets: ["host.docker.internal:8000"]
+      - targets: ["backend:8000"]

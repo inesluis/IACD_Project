@@ -18,7 +18,9 @@ from api.weather.db import connect, ensure_schema
 
 load_dotenv()
 
-NO_DATABASE = "Sem ligação à base de dados. Ela está a correr? (docker compose up -d db)"
+# Shown with every 503. The fix depends on the mode (README, Database): the
+# Supabase project paused, or the local db container not started.
+NO_DATABASE = "Sem ligação à base de dados. Ela está a correr? (ver DATABASE_URL e o README, secção Database)"
 
 
 def connect_dict() -> psycopg.Connection:

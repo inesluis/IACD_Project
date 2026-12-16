@@ -16,15 +16,109 @@ the week, and recommends when to run household appliances to use more of it.
 | `data/baseline/` | simulated consumption profiles, described in `explicacao.txt` |
 | `data/plots/` | charts written by the pipelines (not versioned) |
 | `notebooks/` | exploration and dataset creation notebooks |
+| `monitoring/` | Prometheus and Grafana configuration (dashboard and alerts) |
 | `docs/` | architecture diagrams, screen designs and simulation notes |
+
+## Running the whole platform (Docker)
+
+Everything runs in containers, started by `docker compose` from the
+repository root. Only Docker Desktop is needed: no Python or Node.js.
+
+The first time, copy the example settings and fill them in (see
+[Database](#database)):
+
+    copy .env.example .env
+
+Then, with the shared database (Supabase), the default:
+
+    docker compose up -d --build
+
+or with the local database (offline, or plan B for the demo; in `.env`,
+uncomment `COMPOSE_DATABASE_URL`):
+
+    docker compose --profile local-db --profile simulator up -d --build
+
+| What | Where |
+|---|---|
+| Web app | http://localhost:8080 (log in with `demo` / `demo`) |
+| API documentation | http://localhost:8000/docs |
+| API state | http://localhost:8000/api/health |
+| Grafana | http://localhost:3000 (see [Monitoring](#monitoring)) |
+| Prometheus | http://localhost:9090 (`/targets`: is it reading the API?) |
+
+Every port is published on `127.0.0.1` only: reachable from this computer,
+not from the rest of the network.
+
+`docker compose ps` shows each service and whether it is `healthy`. The
+services start in order, each waiting until the one it needs answers its
+healthcheck, not only until it has started:
+
+    db (local only) -> backend -> frontend
+                    -> simulator, grafana
+
+| Service | Image | What it does |
+|---|---|---|
+| `frontend` | `frontend/Dockerfile`: nginx with the built React app | serves the web app; passes `/api` on to `backend:8000` (`frontend/nginx.conf`) |
+| `backend` | `backend/Dockerfile`: Python 3.12 and the API | web API with the schedule optimizer inside; healthcheck `GET /api/health` |
+| `prometheus`, `grafana` | official images | monitoring, see [Monitoring](#monitoring) |
+| `simulator` | `api/consumption/Dockerfile` | simulated smart meter, profile `simulator` |
+| `db` | `postgres:16` | local database, profile `local-db` |
+| `modelo` | `modelo/Dockerfile` | stand-alone optimizer run, profile `modelo`, not part of the platform |
+
+Useful commands:
+
+    docker compose logs -f backend        # follow a service's log
+    docker compose up -d --build backend  # rebuild and restart after a code change
+    docker compose restart backend        # restart; data stays in the database
+    docker compose down                   # stop and remove the containers
+
+`down` keeps the local database (volume `pgdata`); `down -v` would delete it.
+Commands for a service of a profile need that profile too (e.g.
+`docker compose --profile local-db logs db`).
+
+How the images are built:
+
+- **No secrets in the images.** The database address and passwords are passed
+  at run time from `.env` (the `environment:` lines of `docker-compose.yml`),
+  so the same image works with Supabase and with the local database.
+  `.dockerignore` and `frontend/.dockerignore` are allow-lists: only the
+  folders the images copy can enter a build, so `.env`, `*.dump`,
+  `docs/private/` and `.venv/` never do.
+- **Fixed versions.** Python packages come from `requirements.lock` and the
+  frontend's from `package-lock.json` (`npm ci`), so a rebuild gives the same
+  image (see [Setup](#setup)).
+- **Unprivileged.** The API and nginx do not run as root.
+- **Inside the compose network** the containers find each other by service
+  name (`backend:8000`, `db:5432`, `prometheus:9090`). That is why a container
+  needs `COMPOSE_DATABASE_URL` (`db:5432`) for the local database:
+  `localhost` inside a container is the container itself.
+
+To work on the code without rebuilding (API with `--reload`, frontend with
+Vite), see [Setup](#setup) and [Web app](#web-app).
 
 ## Setup
 
-Python packages (from the repository root, ideally in a virtual environment):
+For development on this computer, without Docker. Python 3.11 or newer
+(the images and GitHub Actions use 3.12). From the repository root, ideally
+in a virtual environment:
 
     pip install -r requirements.txt
 
 The frontend also needs Node.js (see [Web app](#web-app)).
+
+Python versions are pinned in two files:
+
+| File | What it holds | Used by |
+|---|---|---|
+| `requirements.txt` | the packages the code imports, each at an exact version | this computer (any system) |
+| `requirements.lock` | every package of the backend image, including the ones those need, for Linux and Python 3.12 | the Docker images and GitHub Actions |
+
+To change a version, edit `requirements.txt` and rebuild `requirements.lock`
+with the command at the top of `requirements.txt`. Only list a package there
+if the code imports it: pinning one of its dependencies can ask for a version
+that does not exist for every Python (numpy 2.5 needs Python 3.12). With
+Python 3.11 a few of those dependencies differ from the images (numpy 2.4):
+the images are the reference.
 
 ## Database
 
@@ -231,17 +325,16 @@ the Sunday that precedes it, then restart the API:
 recommendations only change if the client accepts the better hours it offers.
 `.github/workflows/atualizar-dados.yml` fills the simulated consumption every
 hour and fetches the forecast every 6 hours; it needs that file on `main` and the repository
-secret `DATABASE_URL`.
+secret `DATABASE_URL`. It runs the code of `main`, with Python 3.12 and
+`requirements.lock`, like the Docker images.
 
 ## Monitoring
 
-With the shared database (Supabase):
+Prometheus and Grafana start with the rest of the platform (see
+[Running the whole platform](#running-the-whole-platform-docker)). To start
+only them:
 
     docker compose up -d prometheus grafana
-
-With the local database:
-
-    docker compose --profile local-db --profile simulator up -d db simulator prometheus grafana
 
 Grafana reads the database with the `GRAFANA_DB_*` settings of `.env`: on
 Supabase, the read-only user `grafana_ro` over SSL; without them, the local
@@ -257,8 +350,11 @@ response time (95th percentile), the solar energy used each day with and
 without the recommendations, and how the recommendations were answered. It raises an alert when no consumption was
 written for 2 hours, when tomorrow has no solar forecast, or when the API is down.
 
-Prometheus reads the API at `/metrics` on port 8000 of this computer; the rest
-Grafana reads from the database. The files are in `monitoring/`.
+Prometheus reads the API container's `/metrics` every 15 s, at `backend:8000`
+inside the compose network (`monitoring/prometheus.yml`); the rest Grafana
+reads from the database. An API started by hand with `uvicorn` is therefore
+not monitored: the "API indisponível" alert fires while the `backend`
+container is stopped. The files are in `monitoring/`.
 
 ## Appliance catalogue
 
@@ -345,12 +441,26 @@ The backend needs PostgreSQL even to log in: without it the API starts, but
 every endpoint answers 503. Weekly recommendations also need a saved solar
 forecast. Start the database and run the weather forecast pipeline first.
 
+`docker compose up` already runs both parts (web app on port 8080, see
+[Running the whole platform](#running-the-whole-platform-docker)). To change
+the code and see it at once, run them on this computer instead. Stop their
+containers first, which hold the same port 8000:
+
+    docker compose stop frontend backend
+
 Start the API (from the repository root):
 
     uvicorn backend.app.main:app --reload
 
 Its documentation, where each endpoint can be tried, is at
 http://localhost:8000/docs.
+
+`GET /api/health` needs no login and says whether the API is running and
+whether it reaches the database: `{"status": "ok", "database": "up"}` (or
+`"down"`). It answers 200 even with the database down, because the API still
+runs then (its other endpoints answer 503). Docker uses it to know that the
+API container is ready. Neither it nor `/metrics` is counted in the request
+metrics.
 
 The first time, install the frontend packages (needs Node.js):
 
@@ -371,6 +481,9 @@ To build the static files for production (written to `frontend/dist/`, not
 versioned):
 
     npm run build
+
+The `frontend` image does this itself and serves the files with nginx, which
+also does the job of Vite's `/api` pass-through (`frontend/nginx.conf`).
 
 | Screen | Path | Endpoints |
 |---|---|---|

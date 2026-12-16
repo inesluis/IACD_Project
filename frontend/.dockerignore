@@ -1,0 +1,20 @@
+# What `docker build` may see when the build context is frontend/ (the web app image).
+#
+# Allow-list, like the one at the repository root: only the sources the build
+# needs. node_modules is left out on purpose: the image runs `npm ci`, which
+# installs the exact versions of package-lock.json for Linux (the local
+# node_modules was installed for Windows). dist is left out because the image
+# builds it itself.
+
+*
+
+!index.html
+!package.json
+!package-lock.json
+!vite.config.js
+!src
+# nginx configuration of the image (added with frontend/Dockerfile).
+!nginx.conf
+
+**/.env
+**/.env.*

@@ -6,7 +6,9 @@ app/dummy.py gives the hourly consumption of the demo home and energy.py the
 sun and what was used of it. The paths and the JSON shapes are the ones the
 frontend uses.
 
-Run from the repository root, with the database up (docker compose up -d db):
+Runs in the backend container (backend/Dockerfile, docker-compose.yml). For
+development, from the repository root, with the backend container stopped
+(it holds port 8000):
 
     uvicorn backend.app.main:app --reload
 
@@ -46,6 +48,20 @@ async def lifespan(_app):
 
 app = FastAPI(title="SolarCast API", version="0.1.0", lifespan=lifespan)
 metrics.install(app)
+
+
+# ---------------------------------------------------------------- health
+
+@app.get("/api/health")
+def health():
+    """Liveness check, public: used by the Docker healthcheck (docker-compose.yml).
+
+    Answers 200 whenever the API process is serving, even with the database
+    down: the API is built to run without it (its endpoints then answer 503),
+    and an unhealthy API would stop the frontend container from starting.
+    The database state is reported in the body, for the demo and for debugging.
+    """
+    return {"status": "ok", "database": "up" if metrics.database_up() else "down"}
 
 
 # ---------------------------------------------------------------- auth

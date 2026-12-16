@@ -88,7 +88,8 @@ def nfr02():
 
 def nfr06():
     """Every household route must refuse a request without a valid session."""
-    public = {"/api/auth/login", "/api/auth/signup", "/api/auth/logout"}
+    # Public on purpose: logging in, and the liveness check used by Docker (no household data).
+    public = {"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/health"}
     results = []
     for route in main.app.routes:
         path = getattr(route, "path", "")

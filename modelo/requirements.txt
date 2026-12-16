@@ -1,2 +1,6 @@
-pandas>=2.2,<4
-pyarrow>=16,<27
+# Packages of the stand-alone optimizer runner (modelo/run_forecast.py).
+# pandas is pinned by the repository's requirements.lock (the Dockerfile
+# installs with -c requirements.lock); pyarrow, which only this runner uses
+# (to read Parquet), is pinned here.
+pandas
+pyarrow==26.0.0

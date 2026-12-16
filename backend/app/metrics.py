@@ -39,7 +39,9 @@ def install(app):
             # The route template, not the raw URL, so ids do not multiply series.
             route = request.scope.get("route")
             path = getattr(route, "path", "other")
-            if path != "/metrics":
+            # Prometheus (/metrics) and the Docker healthcheck (/api/health) call these
+            # every few seconds: counting them would hide the users' requests and latency.
+            if path not in ("/metrics", "/api/health"):
                 REQUESTS.labels(path, str(status)).inc()
                 DURATION.labels(path).observe(time.perf_counter() - start)
 

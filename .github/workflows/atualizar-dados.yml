@@ -16,14 +16,16 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       USER_ID: demo_coimbra
     steps:
+      # The code of the branch the workflow runs from (main, for the schedule).
       - uses: actions/checkout@v4
-        with:
-          ref: carolina  # the simulator is not on main yet; remove once it is
+      # Python 3.12 on Linux and requirements.lock: the same Python and the same
+      # package versions as the Docker images.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+          cache-dependency-path: requirements.lock
+      - run: pip install -r requirements.lock
       - name: Weather forecast (tomorrow to Sunday)
         if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 */6 * * *'
         run: python -m api.weather.solar_forecast

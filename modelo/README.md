@@ -1,44 +1,41 @@
 # Modelo
 
-Run the optimizer in Docker against the latest saved solar forecast:
+The schedule optimizer (`schedule_opt.py`): given 24 hourly values of solar
+energy and the machines to run, it chooses when each machine starts.
+
+## How the platform uses it
+
+The web API imports it and runs it inside the `backend` container
+(`backend/app/optimizer.py`), so it needs no container of its own. For each
+selected day the API reads the newest saved forecast from PostgreSQL's
+`solar_forecast` table, subtracts the home's usual base load, optimizes the
+user's selected appliances on the solar surplus that is left, and saves the
+recommendations in the `recommendation` table, with the `forecast_run_at` they
+used. They stay there across restarts.
+
+## Stand-alone run
+
+`run_forecast.py` runs the optimizer on its own, outside the platform: on a
+forecast saved as Parquet in `data/forecasts/` (newest `forecast_run_at` for
+`demo_coimbra`) and the demo machine load of `machines.json` (`power_kw`,
+`duration_hours`, number of weekly `runs`). It prints a tab-separated schedule
+through `Solution.to_textio()`. No pipeline writes Parquet files any more: the
+one in `data/forecasts/` is from 27 November 2026.
+
+In Docker, with its compose profile (it is not started with the platform):
 
 ```bash
-docker compose run --build --rm modelo
+docker compose --profile modelo run --build --rm modelo
 ```
 
-The container reads Parquet files from `data/forecasts/`, selects the newest
-`forecast_run_at` for `demo_coimbra`, and uses the hourly `energy_kwh` values as
-the production profile. It prints a tab-separated schedule to standard output
-through `Solution.to_textio()`.
+For another installation, set `USER_ID` (in `.env`, or in the shell before the
+command). `FORECAST_DIR` and `MACHINE_CONFIG` point to other forecast data or
+machine configuration.
 
-To select another installation:
+Without Docker, after installing `modelo/requirements.txt` (pandas, and
+pyarrow to read Parquet):
 
 ```bash
-USER_ID=another_installation docker compose run --build --rm modelo
+pip install -r modelo/requirements.txt
+python -m modelo.run_forecast
 ```
-
-Edit `machines.json` to configure the standalone demo machine load: `power_kw`,
-`duration_hours`, and number of weekly runs. The web API instead uses the
-appliances selected by the user in the app. It reads daily PV production from
-PostgreSQL's `solar_forecast` table, schedules each selected day with
-`modelo.schedule_opt`, and returns the existing recommendation JSON shape. The
-recommendations and user state remain in memory until the backend is restarted.
-
-Before generating recommendations in the app, configure `.env`, start the DB,
-and save a forecast:
-
-```bash
-docker compose up -d db
-uv run python -m api.weather.solar_forecast
-```
-
-The same runner can be started without Docker after installing
-`modelo/requirements.txt`:
-
-```bash
-uv pip install -r modelo/requirements.txt
-uv run python -m modelo.run_forecast
-```
-
-Override `FORECAST_DIR`, `USER_ID`, or `MACHINE_CONFIG` to point to other
-forecast data, installation, or machine configuration.

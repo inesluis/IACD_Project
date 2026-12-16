@@ -2,7 +2,11 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir pandas "psycopg[binary]" python-dotenv
+# Only the three packages the simulator needs (a smaller image), at the
+# versions of requirements.lock: -c constrains versions without installing the
+# rest of the lock.
+COPY requirements.lock /tmp/requirements.lock
+RUN pip install --no-cache-dir -c /tmp/requirements.lock pandas "psycopg[binary]" python-dotenv
 
 COPY api/weather/__init__.py api/weather/db.py /app/api/weather/
 COPY api/consumption /app/api/consumption

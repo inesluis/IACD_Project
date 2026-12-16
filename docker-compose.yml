@@ -1,5 +1,56 @@
+# SolarCast: the whole platform in containers.
+#
+# Shared database (Supabase, DATABASE_URL in .env), the default:
+#   docker compose up -d --build
+# Local database (COMPOSE_DATABASE_URL in .env, see .env.example):
+#   docker compose --profile local-db --profile simulator up -d --build
+#
+# Then: web app http://localhost:8080 (demo / demo), API docs
+# http://localhost:8000/docs, Grafana http://localhost:3000.
+# State: `docker compose ps` (each service says healthy or not).
+#
+# Every port is published on 127.0.0.1 only: reachable from this computer,
+# not from the rest of the network.
+
 services:
+  # Web app: nginx serves the built React app and passes /api on to the backend
+  # (frontend/nginx.conf). Starts only once the backend answers its healthcheck.
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # Web API (FastAPI) with the schedule optimizer inside. Healthcheck: GET
+  # /api/health, defined in backend/Dockerfile. Port 8000 is published for the
+  # API docs (/docs) and the demo; the frontend and Prometheus reach it inside
+  # the compose network as backend:8000.
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false   # the local db only exists with the "local-db" profile
+    environment:
+      # Shared database: the same DATABASE_URL as the host. Local database:
+      # COMPOSE_DATABASE_URL (db:5432), since localhost inside a container is
+      # the container itself.
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-${DATABASE_URL}}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Stand-alone run of the optimizer on a Parquet forecast (modelo/README.md).
+  # Not part of the platform (the backend runs the optimizer itself), so only
+  # with its profile: docker compose --profile modelo run --rm modelo
   modelo:
+    profiles: ["modelo"]
     build:
       context: .
       dockerfile: modelo/Dockerfile
@@ -21,7 +72,7 @@ services:
     restart: unless-stopped
     depends_on:
       db:
-        condition: service_started
+        condition: service_healthy   # accepting connections, not only started
         required: false   # the local db only exists with the "local-db" profile
     environment:
       # Shared database: the same DATABASE_URL as the host. Local database:
@@ -30,13 +81,12 @@ services:
       USER_ID: ${USER_ID:-demo_coimbra}
 
   # Monitoring of the platform: http://localhost:3000 (admin / GRAFANA_PASSWORD).
+  # Prometheus reads the API's /metrics at backend:8000 (monitoring/prometheus.yml).
   prometheus:
     image: prom/prometheus:v2.55.1
     restart: unless-stopped
     ports:
       - "127.0.0.1:9090:9090"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
@@ -45,7 +95,7 @@ services:
     restart: unless-stopped
     depends_on:
       db:
-        condition: service_started
+        condition: service_healthy
         required: false   # the local db only exists with the "local-db" profile
       prometheus:
         condition: service_started
@@ -76,8 +126,18 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-solarcast}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solarcast}
       POSTGRES_DB: ${POSTGRES_DB:-solarcast}
+    # Healthy once PostgreSQL accepts connections: the backend, the simulator and
+    # Grafana wait for it, instead of failing while it is still starting up.
+    # $$ leaves ${POSTGRES_USER} for the container's shell, not for compose.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     ports:
-      - "5432:5432"
+      # 127.0.0.1: the tests and the pipelines on this computer reach it at
+      # localhost:5432, but not the rest of the network (default password).
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Runs only when the volume is new; the pipelines also apply it at start-up.
