@@ -414,6 +414,21 @@ set (see `.env.example`). They roll back everything they write. Point it at
 the local database (`docker compose --profile local-db up -d db`), never at
 the shared one.
 
+## Validation of the non-functional requirements
+
+`docs/validacao/` holds the scripts that measure the NFRs of the project
+workbook, and their results. None of them changes data.
+
+| NFR | Script | How to run it | Results |
+|---|---|---|---|
+| NFR-01, NFR-02, NFR-06 | `validar_nfr.py` | `python -m docs.validacao.validar_nfr`, with the API on port 8000 | `resultados_nfr.txt` |
+| NFR-03 | `validar_nfr03.py` | `python -m docs.validacao.validar_nfr03`, with the local database | `resultados_nfr03.txt` |
+| NFR-05 | `validar_nfr05.ps1` | on a second machine, following `nfr05_procedimento.md` | `nfr05/<date>_<computer>.txt` |
+
+`validar_nfr05.ps1` needs only Docker and Git: it builds and starts the whole
+platform, checks it end to end over HTTP (12 checks), measures build, start-up
+and recovery times, and writes a run log.
+
 ## Web app
 
 The web app has two parts:
