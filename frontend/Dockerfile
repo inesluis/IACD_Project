@@ -37,7 +37,9 @@ EXPOSE 8080
 # Healthy when nginx serves the app. It does not check the API on purpose: the
 # backend has its own healthcheck, and each container reports only on itself.
 # wget, not curl: the alpine image has wget (busybox), not curl.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["wget", "--quiet", "--spider", "http://localhost:8080/"]
+# 127.0.0.1, not localhost: in this image localhost is first ::1 (IPv6), where
+# nginx does not listen, and busybox wget does not try the IPv4 address next.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s --retries=3 \
+    CMD ["wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
 
 # No CMD: the nginx image already starts nginx in the foreground.
