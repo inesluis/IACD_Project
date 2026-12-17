@@ -1,298 +1,277 @@
-<mxfile host="app.diagrams.net" scale="1" border="0">
-  <diagram id="proc" name="VIEW-PROC">
-    <mxGraphModel dx="1704" dy="895" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2800" pageHeight="900" background="#ffffff" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="c11" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=22;fontColor=#1b2430;" value="&lt;b&gt;SolarCast · Processing View (VIEW-PROC)&lt;/b&gt;" vertex="1">
-          <mxGeometry height="30" width="1400" x="20" y="10" as="geometry" />
-        </mxCell>
-        <mxCell id="c12" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;fontColor=#5b6675;fontStyle=2;" value="How do telemetry and weather forecasts become a traceable appliance schedule?" vertex="1">
-          <mxGeometry height="22" width="1400" x="20" y="40" as="geometry" />
-        </mxCell>
-        <mxCell id="c13" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#fafbfc;strokeColor=#9aa4b1;dashed=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontSize=11;fontColor=#5b6675;" value="&lt;b&gt;PERSISTENT STATE&lt;/b&gt;" vertex="1">
-          <mxGeometry height="110" width="2190" x="500" y="70" as="geometry" />
-        </mxCell>
-        <mxCell id="c14" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#eef6f4;strokeColor=#2f7d6d;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=14;fontColor=#2f7d6d;" value="&lt;b&gt;1 · DATA ACQUISITION&lt;/b&gt;" vertex="1">
-          <mxGeometry height="440" width="210" x="250" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="c15" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#eef3fa;strokeColor=#3d6fb0;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=14;fontColor=#3d6fb0;" value="&lt;b&gt;2 · DATA PROCESSING&lt;/b&gt;" vertex="1">
-          <mxGeometry height="440" width="960" x="500" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="c17" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#fbf5ea;strokeColor=#b07a1f;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=14;fontColor=#b07a1f;" value="&lt;b&gt;4 · RECOMMENDATION&lt;/b&gt;" vertex="1">
-          <mxGeometry height="440" width="710" x="1500" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="c18" parent="1" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;fillColor=#fbefee;strokeColor=#b0473d;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=14;fontColor=#b0473d;" value="&lt;b&gt;5 · SERVING&lt;/b&gt;" vertex="1">
-          <mxGeometry height="440" width="210" x="2250" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="c19" parent="1" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#f1f3f5;strokeColor=#4d5866;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=14;fontColor=#4d5866;" value="&lt;b&gt;6 · CROSS-CUTTING&lt;/b&gt;" vertex="1">
-          <mxGeometry height="150" width="2190" x="500" y="680" as="geometry" />
-        </mxCell>
-        <mxCell id="c20" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Telemetry Source&lt;/b&gt;&lt;br&gt;&lt;i&gt;external&lt;/i&gt;" vertex="1">
-          <mxGeometry height="70" width="170" y="250" as="geometry" />
-        </mxCell>
-        <mxCell id="c21" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Weather Forecast Provider&lt;/b&gt;&lt;br&gt;&lt;i&gt;external&lt;/i&gt;" vertex="1">
-          <mxGeometry height="70" width="170" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c22" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Appliance Catalogue&lt;/b&gt;&lt;br&gt;&lt;i&gt;external&lt;/i&gt;" vertex="1">
-          <mxGeometry height="70" width="170" y="550" as="geometry" />
-        </mxCell>
-        <mxCell id="c23" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;dashed=1;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Home Owner&lt;/b&gt;&lt;br&gt;&lt;i&gt;external user&lt;/i&gt;" vertex="1">
-          <mxGeometry height="70" width="170" x="2610" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c24" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#2f7d6d;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-01&lt;/b&gt;&lt;br&gt;Acquire Energy Telemetry" vertex="1">
-          <mxGeometry height="70" width="170" x="270" y="250" as="geometry" />
-        </mxCell>
-        <mxCell id="c25" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#2f7d6d;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-02&lt;/b&gt;&lt;br&gt;Acquire Weather Forecast" vertex="1">
-          <mxGeometry height="70" width="170" x="270" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c26" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#2f7d6d;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-03&lt;/b&gt;&lt;br&gt;Acquire Appliance Specifications" vertex="1">
-          <mxGeometry height="70" width="170" x="270" y="550" as="geometry" />
-        </mxCell>
-        <mxCell id="c27" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3d6fb0;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-04&lt;/b&gt;&lt;br&gt;Validate Input Data" vertex="1">
-          <mxGeometry height="70" width="170" x="520" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c28" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3d6fb0;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-05&lt;/b&gt;&lt;br&gt;Retain Operational History" vertex="1">
-          <mxGeometry height="70" width="170" x="770" y="250" as="geometry" />
-        </mxCell>
-        <mxCell id="c29" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3d6fb0;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-06&lt;/b&gt;&lt;br&gt;Compute Baseline Profile" vertex="1">
-          <mxGeometry height="70" width="170" x="1020" y="250" as="geometry" />
-        </mxCell>
-        <mxCell id="c30" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3d6fb0;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-07&lt;/b&gt;&lt;br&gt;Prepare Forecast Inputs" vertex="1">
-          <mxGeometry height="70" width="170" x="770" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c31" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3D6FB0;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-08&lt;/b&gt;&lt;br&gt;Estimate Solar Production" vertex="1">
-          <mxGeometry height="70" width="170" x="1270" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c32" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b07a1f;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-09&lt;/b&gt;&lt;br&gt;Generate Appliance Schedule" vertex="1">
-          <mxGeometry height="70" width="170" x="1520" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c33" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b07a1f;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-10&lt;/b&gt;&lt;br&gt;Compare with Baseline" vertex="1">
-          <mxGeometry height="70" width="170" x="1770" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c34" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b07a1f;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-11&lt;/b&gt;&lt;br&gt;Record Recommendation" vertex="1">
-          <mxGeometry height="70" width="170" x="2020" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c35" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b0473d;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-12&lt;/b&gt;&lt;br&gt;Serve Forecasts &amp; Recommendations" vertex="1">
-          <mxGeometry height="70" width="170" x="2270" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="c36" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b0473d;strokeWidth=2;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;R-13&lt;/b&gt;&lt;br&gt;Record User Decisions" vertex="1">
-          <mxGeometry height="70" width="170" x="2270" y="250" as="geometry" />
-        </mxCell>
-        <mxCell id="c37" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4d5866;strokeWidth=2;fontSize=11;fontColor=#1b2430;align=left;spacingLeft=8;" value="&lt;b&gt;R-14 · Manage Runtime Configuration&lt;/b&gt;&lt;br&gt;Panel specifications, location, default appliance values, validation thresholds&lt;br&gt;&lt;i&gt;→ used by R-02, R-03, R-04, R-08, R-09&lt;/i&gt;" vertex="1">
-          <mxGeometry height="85" width="460" x="520" y="725" as="geometry" />
-        </mxCell>
-        <mxCell id="c38" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9aa4b1;dashed=1;fontSize=11;fontColor=#1b2430;align=left;spacingLeft=8;" value="&lt;b&gt;Preserve Traceability (NFR-01)&lt;/b&gt;&lt;br&gt;Every recommendation record keeps the forecasts used, the input data time range and the model version." vertex="1">
-          <mxGeometry height="85" width="600" x="1030" y="725" as="geometry" />
-        </mxCell>
-        <mxCell id="c39" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4d5866;strokeWidth=2;fontSize=11;fontColor=#1b2430;align=left;spacingLeft=8;" value="&lt;b&gt;R-15 · Monitor Processing&lt;/b&gt;&lt;br&gt;Exposes failed or stale processing, with its cause (NFR-02, NFR-03); observes all stages (incl. missed weekly run)" vertex="1">
-          <mxGeometry height="85" width="290" x="1890" y="725" as="geometry" />
-        </mxCell>
-        <mxCell id="c40" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Operational History&lt;/b&gt;" vertex="1">
-          <mxGeometry height="70" width="170" x="770" y="95" as="geometry" />
-        </mxCell>
-        <mxCell id="c41" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Baseline Profile&lt;/b&gt;" vertex="1">
-          <mxGeometry height="70" width="170" x="1270" y="95" as="geometry" />
-        </mxCell>
-        <mxCell id="c42" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Recommendation Records&lt;/b&gt;" vertex="1">
-          <mxGeometry height="70" width="170" x="2020" y="95" as="geometry" />
-        </mxCell>
-        <mxCell id="c43" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;User Decisions&lt;/b&gt;" vertex="1">
-          <mxGeometry height="70" width="170" x="2270" y="95" as="geometry" />
-        </mxCell>
-        <mxCell id="c44" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdecea;strokeColor=#c0392b;fontSize=10;fontColor=#c0392b;" value="⚠ provider unavailable" vertex="1">
-          <mxGeometry height="26" width="170" x="270" y="345" as="geometry" />
-        </mxCell>
-        <mxCell id="c45" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdecea;strokeColor=#c0392b;fontSize=10;fontColor=#c0392b;" value="⚠ catalogue unavailable&lt;br&gt;→ R-14 defaults" vertex="1">
-          <mxGeometry height="34" width="170" x="270" y="490" as="geometry" />
-        </mxCell>
-        <mxCell id="c46" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fdecea;strokeColor=#c0392b;fontSize=10;fontColor=#c0392b;" value="⚠ invalid data&lt;br&gt;→ rejected" vertex="1">
-          <mxGeometry height="34" width="100" x="580" y="590" as="geometry" />
-        </mxCell>
-        <mxCell id="c47" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e1;strokeColor=#b07a1f;fontSize=10;fontColor=#7a5512;" value="scheduled run" vertex="1">
-          <mxGeometry height="34" width="150" x="1030" y="460" as="geometry" />
-        </mxCell>
-        <mxCell id="c48" edge="1" parent="1" source="c20" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;fillColor=light-dark(transparent,#3333FF);" target="c24" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;consumption&lt;br&gt;measurements&lt;/font&gt;">
-          <mxGeometry relative="1" x="-0.2" y="-25" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c49" edge="1" parent="1" source="c21" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c25" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;hourly 7-day&lt;br&gt;forecast&lt;/font&gt;">
-          <mxGeometry relative="1" x="-0.2" y="-25" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c50" edge="1" parent="1" source="c22" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c26" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;cycle duration&lt;br&gt;&amp;amp; energy&lt;/font&gt;">
-          <mxGeometry relative="1" x="-0.2" y="-25" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c51" edge="1" parent="1" source="c24" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" target="c27" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;raw measurements&lt;/font&gt;">
-          <mxGeometry relative="1" x="-0.3089" y="-10" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="480" y="285" />
-              <mxPoint x="480" y="375" />
-              <mxPoint x="571" y="375" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c52" edge="1" parent="1" source="c25" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c27" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;raw forecast&lt;/font&gt;">
-          <mxGeometry relative="1" y="15" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c53" edge="1" parent="1" source="c26" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.8;entryDx=0;entryDy=0;" target="c27" value="&lt;font style=&quot;font-size: 10px;&quot;&gt;raw specs&lt;/font&gt;">
-          <mxGeometry relative="1" x="-0.0909" y="10" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="480" y="585" />
-              <mxPoint x="480" y="456" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c54" edge="1" parent="1" source="c27" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c28" value="validated&lt;br&gt;telemetry &amp; forecasts">
-          <mxGeometry relative="1" x="-0.0105" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="647" y="285" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c55" edge="1" parent="1" source="c27" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c30" value="validated&lt;br&gt;weather">
-          <mxGeometry relative="1" y="-5" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c56" edge="1" parent="1" source="c28" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="c40" value="write">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c57" edge="1" parent="1" source="c40" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="c29" value="read history">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1105" y="130" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c58" edge="1" parent="1" source="c29" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="c41" value="write profile">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1355" y="285" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c59" edge="1" parent="1" source="c30" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c31" value="model inputs">
-          <mxGeometry relative="1" x="-0.0303" as="geometry">
-            <mxPoint as="offset" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c60" edge="1" parent="1" source="c31" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c32" value="solar&lt;br&gt;forecast +&lt;br&gt;model version">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c61" edge="1" parent="1" source="c41" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="c32" value="baseline profile">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1605" y="120" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c62" edge="1" parent="1" source="c41" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.65;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="c33" value="baseline profile">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1855" y="140" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c63" edge="1" parent="1" source="c32" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c33" value="schedule&lt;br&gt;+ factors">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c64" edge="1" parent="1" source="c33" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;" target="c34" value="comparison&lt;br&gt;result">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c65" edge="1" parent="1" source="c34" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="c42" value="write record">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c66" edge="1" parent="1" source="c42" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="c35" value="read records&lt;br&gt;&amp; history">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2230" y="130" />
-              <mxPoint x="2230" y="435" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c67" edge="1" parent="1" source="c27" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="c32" value="validated appliance specs">
-          <mxGeometry relative="1" x="-0.0289" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="647" y="575" />
-              <mxPoint x="1562" y="575" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c69" edge="1" parent="1" source="c35" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;verticalAlign=bottom;" target="c23" value="forecasts, schedule,&lt;br&gt;comparison, status">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c70" edge="1" parent="1" source="c23" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;verticalAlign=top;" target="c35" value="appliance &amp; day selection;&lt;br&gt;accept / reject">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c71" edge="1" parent="1" source="c35" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="c36" value="accept / reject">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c72" edge="1" parent="1" source="c36" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="c43" value="write">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="c73" edge="1" parent="1" source="c27" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#c0392b;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="c39" value="rejection + cause">
-          <mxGeometry relative="1" x="0.3619" as="geometry">
-            <Array as="points">
-              <mxPoint x="562.5" y="660" />
-              <mxPoint x="1962.5" y="660" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c74" edge="1" parent="1" source="c39" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#c0392b;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;exitX=0.75;exitY=0;exitDx=0;exitDy=0;" target="c35" value="status: no recommendation&lt;br&gt;+ reason">
-          <mxGeometry relative="1" x="0.3436" y="20" as="geometry">
-            <mxPoint y="1" as="offset" />
-            <Array as="points">
-              <mxPoint x="2107.5" y="660" />
-              <mxPoint x="2340" y="660" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c75" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;fontColor=#5b6675;" value="&lt;b&gt;Legend&lt;/b&gt; &amp;nbsp;&amp;nbsp; ── data flow &amp;nbsp;&amp;nbsp;|&amp;nbsp;&amp;nbsp; &lt;font color=&quot;#c0392b&quot;&gt;- - failure / status path&lt;/font&gt; &amp;nbsp;&amp;nbsp;|&amp;nbsp;&amp;nbsp; cylinder = persisted state &amp;nbsp;&amp;nbsp;|&amp;nbsp;&amp;nbsp; dashed box = external entity &amp;nbsp;&amp;nbsp;|&amp;nbsp;&amp;nbsp; ⚠ failure point&amp;nbsp; &amp;nbsp; &amp;nbsp; &amp;nbsp;" vertex="1">
-          <mxGeometry height="26" width="1600" x="20" y="850" as="geometry" />
-        </mxCell>
-        <mxCell id="c_sel" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;User Selections&lt;/b&gt;" vertex="1">
-          <mxGeometry height="64" width="170" x="1770" y="520" as="geometry" />
-        </mxCell>
-        <mxCell id="c_sel_w" edge="1" parent="1" source="c35" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="c_sel" value="write appliance&lt;br&gt;&amp; day selection">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="2312" y="552" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="c_sel_r" edge="1" parent="1" source="c_sel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" target="c32" value="read selection&lt;br&gt;(at run time)">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1647" y="552" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="WBSweHKQfuGGLh3Aj0fW-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4d5866;strokeWidth=2;fontSize=11;fontColor=#1b2430;align=left;spacingLeft=8;" value="&lt;b&gt;R-16 · Protect Acess&lt;/b&gt;&lt;br&gt;Authenticates the home owner and restricts access to the user-facing interface (NFR-06)" vertex="1">
-          <mxGeometry height="85" width="290" x="2290" y="725" as="geometry" />
-        </mxCell>
-        <mxCell id="WBSweHKQfuGGLh3Aj0fW-2" edge="1" parent="1" source="WBSweHKQfuGGLh3Aj0fW-1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#c0392b;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;labelBackgroundColor=#ffffff;dashed=1;dashPattern=6 4;" value="authenticates home owner requests">
-          <mxGeometry relative="1" x="0.2157" y="-47" as="geometry">
-            <mxPoint as="offset" />
-            <Array as="points">
-              <mxPoint x="2413" y="730" />
-              <mxPoint x="2413" y="730" />
-            </Array>
-            <mxPoint x="2180" y="725" as="sourcePoint" />
-            <mxPoint x="2413" y="470" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+<mxfile host="65bd71144e">
+    <diagram name="VIEW-PROC" id="viewproc">
+        <mxGraphModel dx="907" dy="538" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2560" pageHeight="1080" background="light-dark(#ffffff, #121212)" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="J0hT5m3N0M38Dc8MqJ5l-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;multiple=0;roundedPerimeter=1;arcSize=4;" value="" vertex="1">
+                    <mxGeometry height="440" width="650" x="500" y="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="J0hT5m3N0M38Dc8MqJ5l-8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;multiple=0;roundedPerimeter=1;arcSize=4;" value="" vertex="1">
+                    <mxGeometry height="440" width="225" x="235" y="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="J0hT5m3N0M38Dc8MqJ5l-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;roundedPerimeter=1;arcSize=6;" value="" vertex="1">
+                    <mxGeometry height="440" width="240" x="2040" y="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="J0hT5m3N0M38Dc8MqJ5l-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=default;roundedPerimeter=1;arcSize=4;" value="" vertex="1">
+                    <mxGeometry height="440" width="840" x="1170" y="200" as="geometry"/>
+                </mxCell>
+                <mxCell id="title" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;" value="&lt;b style=&quot;font-size:26px;color:#1b2430;&quot;&gt;SolarCast · Processing View (VIEW-PROC)&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="40" width="1400" x="20" y="14" as="geometry"/>
+                </mxCell>
+                <mxCell id="sub" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;" value="&lt;font style=&quot;font-size:15px;color:#5b6675;&quot;&gt;How do telemetry, weather forecasts and appliance specifications become a traceable weekly appliance schedule? · final version&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="26" width="1600" x="20" y="56" as="geometry"/>
+                </mxCell>
+                <mxCell id="g1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;align=center;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;RESPONSIBILITY GROUP #1&lt;br&gt;(DATA ACQUISITION)&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="34" width="200" x="250" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="g1_l" parent="1" style="line;strokeWidth=3;strokeColor=#1b2430;html=1;" value="" vertex="1">
+                    <mxGeometry height="4" width="225" x="235" y="186" as="geometry"/>
+                </mxCell>
+                <mxCell id="g2" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;align=center;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;RESPONSIBILITY GROUP #2&lt;br&gt;(DATA PROCESSING)&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="34" width="620" x="520" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="g2_l" parent="1" style="line;strokeWidth=3;strokeColor=#1b2430;html=1;" value="" vertex="1">
+                    <mxGeometry height="4" width="650" x="500" y="186" as="geometry"/>
+                </mxCell>
+                <mxCell id="g3" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;align=center;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;RESPONSIBILITY GROUP #3&lt;br&gt;(ESTIMATION &amp;amp; RECOMMENDATION)&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="34" width="810" x="1190" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="g3_l" parent="1" style="line;strokeWidth=3;strokeColor=#1b2430;html=1;" value="" vertex="1">
+                    <mxGeometry height="4" width="840" x="1170" y="186" as="geometry"/>
+                </mxCell>
+                <mxCell id="g4" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;align=center;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;RESPONSIBILITY GROUP #4&lt;br&gt;(SERVING)&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="34" width="200" x="2060" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="g4_l" parent="1" style="line;strokeWidth=3;strokeColor=#1b2430;html=1;" value="" vertex="1">
+                    <mxGeometry height="4" width="240" x="2040" y="186" as="geometry"/>
+                </mxCell>
+                <mxCell id="ext_tel" parent="1" style="rounded=1;arcSize=8;dashed=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Telemetry Source&lt;/b&gt;&lt;br&gt;&lt;i&gt;external&lt;/i&gt;" vertex="1">
+                    <mxGeometry height="80" width="130" x="20" y="225" as="geometry"/>
+                </mxCell>
+                <mxCell id="ext_wx" parent="1" style="rounded=1;arcSize=8;dashed=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Weather Forecast Provider&lt;/b&gt;&lt;br&gt;&lt;i&gt;external&lt;/i&gt;" vertex="1">
+                    <mxGeometry height="80" width="130" x="20" y="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="ext_cat" parent="1" style="rounded=1;arcSize=8;dashed=1;whiteSpace=wrap;html=1;fillColor=#f6f7f9;strokeColor=#6b7684;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Appliance Catalogue&lt;/b&gt;&lt;br&gt;&lt;i&gt;external&lt;/i&gt;" vertex="1">
+                    <mxGeometry height="80" width="130" x="20" y="465" as="geometry"/>
+                </mxCell>
+                <mxCell id="owner" parent="1" style="rounded=1;arcSize=8;dashed=1;whiteSpace=wrap;html=1;fillColor=#f8edd6;strokeColor=#8c6d23;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;" value="&lt;b&gt;Home Owner&lt;/b&gt;&lt;br&gt;&lt;i&gt;external user&lt;/i&gt;" vertex="1">
+                    <mxGeometry height="80" width="150" x="2390" y="380" as="geometry"/>
+                </mxCell>
+                <mxCell id="r01" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dfeaf5;strokeColor=#3b6e98;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-01&lt;/b&gt; · Acquire Energy Telemetry&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;hourly consumption (simulated)&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="55" width="200" x="250" y="220" as="geometry"/>
+                </mxCell>
+                <mxCell id="r02" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dfeaf5;strokeColor=#3b6e98;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-02&lt;/b&gt; · Acquire Weather Forecast&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;hourly forecast to the end of the week; retrieval time recorded&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="62" width="200" x="250" y="340" as="geometry"/>
+                </mxCell>
+                <mxCell id="r03" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dfeaf5;strokeColor=#3b6e98;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-03&lt;/b&gt; · Acquire Appliance Specifications&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;cycle duration and energy; source and date recorded&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="80" width="200" x="247.5" y="465" as="geometry"/>
+                </mxCell>
+                <mxCell id="r04" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dff0e6;strokeColor=#3e7d5a;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-04&lt;/b&gt; · Validate Input Data&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;complete hours, no missing or negative values, within bounds&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="560" y="285" as="geometry"/>
+                </mxCell>
+                <mxCell id="r07" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dff0e6;strokeColor=#3e7d5a;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-07&lt;/b&gt; · Prepare Forecast Inputs&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;panel-plane irradiance and temperature for the configured panels&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="810" y="285" as="geometry"/>
+                </mxCell>
+                <mxCell id="r05" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dff0e6;strokeColor=#3e7d5a;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-05&lt;/b&gt; · Retain Operational History&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;time-indexed telemetry and every forecast run&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="740" y="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="r06" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#dff0e6;strokeColor=#3e7d5a;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-06&lt;/b&gt; · Compute Baseline Profile&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;usual load per hour over the last 30 days; recomputed on request&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="950" y="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="r08" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ebe5f5;strokeColor=#6b5b9e;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-08&lt;/b&gt; · Estimate Solar Production&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;hourly kWh for the week + model version&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="1190" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="r09" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ebe5f5;strokeColor=#6b5b9e;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-09&lt;/b&gt; · Generate Appliance Schedule&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;highest-surplus window per appliance and day&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="1400" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="r10" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ebe5f5;strokeColor=#6b5b9e;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-10&lt;/b&gt; · Compare with Baseline&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;solar self-consumption: recommended vs usual hours&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="1610" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="r11" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ebe5f5;strokeColor=#6b5b9e;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-11&lt;/b&gt; · Record Recommendation&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;forecast run, model version, sun share; all or nothing per week&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="180" x="1820" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="r12" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f8edd6;strokeColor=#8c6d23;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-12&lt;/b&gt; · Serve Forecasts &amp;amp; Recommendations&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;by day: curves, schedule, comparison, history&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="200" x="2060" y="300" as="geometry"/>
+                </mxCell>
+                <mxCell id="r13" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#f8edd6;strokeColor=#8c6d23;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;" value="&lt;b&gt;R-13&lt;/b&gt; · Record User Selections and Decisions&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;&lt;i&gt;appliances and days; accept / reject / not used + time&lt;/i&gt;&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="90" width="200" x="2060" y="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="w1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e1;strokeColor=#b07a1f;fontSize=10;fontColor=#7a5512;align=left;spacingLeft=6;" value="⏱ &lt;b&gt;WAITING POINT&lt;/b&gt; · scheduled runs: consumption every hour, weather forecast every 6 hours (and on request from the home owner)" vertex="1">
+                    <mxGeometry height="52" width="610" x="505" y="210" as="geometry"/>
+                </mxCell>
+                <mxCell id="w2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e1;strokeColor=#b07a1f;fontSize=10;fontColor=#7a5512;align=left;spacingLeft=6;" value="⏱ &lt;b&gt;WAITING POINT&lt;/b&gt; · owner request: a schedule is generated only when the home owner asks for it" vertex="1">
+                    <mxGeometry height="52" width="460" x="1180" y="210" as="geometry"/>
+                </mxCell>
+                <mxCell id="state" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#fafbfc;strokeColor=#9aa4b1;strokeWidth=1.2;fontSize=11;fontColor=#1b2430;align=left;verticalAlign=top;spacingLeft=12;spacingTop=4;dashed=1;" value="&lt;b&gt;PERSISTENT STATE&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="125" width="2090" x="220" y="670" as="geometry"/>
+                </mxCell>
+                <mxCell id="db_spec" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;" value="&lt;b&gt;Appliance Specifications&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="75" width="170" x="520" y="695" as="geometry"/>
+                </mxCell>
+                <mxCell id="db_hist" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;" value="&lt;b&gt;Operational History&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;telemetry, forecasts, solar estimates&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="75" width="180" x="740" y="695" as="geometry"/>
+                </mxCell>
+                <mxCell id="n_base" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;fontSize=11;fontColor=#5b6675;verticalAlign=middle;" value="&lt;i&gt;Baseline Profile: derived on request from the Operational History (R-06), not persisted.&lt;/i&gt;" vertex="1">
+                    <mxGeometry height="55" width="320" x="1090" y="705" as="geometry"/>
+                </mxCell>
+                <mxCell id="db_rec" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;" value="&lt;b&gt;Recommendation Records&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="75" width="180" x="1820" y="695" as="geometry"/>
+                </mxCell>
+                <mxCell id="db_sel" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;" value="&lt;b&gt;User Selections&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="75" width="110" x="2060" y="695" as="geometry"/>
+                </mxCell>
+                <mxCell id="db_dec" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#eceff3;strokeColor=#4d5866;strokeWidth=1.5;fontSize=11;fontColor=#1b2430;" value="&lt;b&gt;User Decisions&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="75" width="110" x="2180" y="695" as="geometry"/>
+                </mxCell>
+                <mxCell id="x1" edge="1" parent="1" source="ext_tel" style="rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=default;exitX=1;exitY=0.281;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitPerimeter=0;" target="r01" value="consumption">
+                    <mxGeometry relative="1" x="-0.1999" y="-13" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="x2" edge="1" parent="1" source="ext_wx" style="rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=default;exitX=1.01;exitY=0.379;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitPerimeter=0;" value="hourly&lt;br&gt;forecast">
+                    <mxGeometry relative="1" x="-0.2123" y="-19" as="geometry">
+                        <mxPoint as="offset"/>
+                        <mxPoint x="169.99999999999997" y="371.0999999999999" as="sourcePoint"/>
+                        <mxPoint x="249.85" y="370.9" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="x3" edge="1" parent="1" source="ext_cat" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=default;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r03" value="duration&lt;br&gt;&amp;amp; energy">
+                    <mxGeometry relative="1" x="-0.1795" y="-15" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="a1" edge="1" parent="1" source="r01" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" target="r04" value="">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="520" y="247.5"/>
+                            <mxPoint x="520" y="307.5"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="a2" edge="1" parent="1" source="r02" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r04" value="">
+                    <mxGeometry relative="1" x="0.0066" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="450" y="370"/>
+                            <mxPoint x="520" y="370"/>
+                            <mxPoint x="520" y="330"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="a3" edge="1" parent="1" source="r03" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" target="r04" value="">
+                    <mxGeometry relative="1" x="-0.4868" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="530" y="505"/>
+                            <mxPoint x="530" y="352.5"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="a4" edge="1" parent="1" source="r04" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r07" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a5" edge="1" parent="1" source="r04" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=default;exitX=0.47;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r05" value="validated telemetry&lt;br&gt;&amp;amp; forecasts">
+                    <mxGeometry relative="1" x="0.2572" y="-15" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="a6" edge="1" parent="1" source="r04" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.11;exitY=1;exitDx=0;exitDy=0;entryX=0.12;entryY=0;entryDx=0;entryDy=0;" target="db_spec" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a7" edge="1" parent="1" source="r05" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="db_hist" value="write">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="a8" edge="1" parent="1" source="db_hist" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="r06" value="read history">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1050" y="732"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="a9" edge="1" parent="1" source="r07" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r08" value="model inputs">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="b1" edge="1" parent="1" source="r06" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="r09" value="baseline profile">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1445" y="570"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="b2" edge="1" parent="1" source="r08" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r09" value="">
+                    <mxGeometry relative="1" x="-0.1954" y="-9" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="b3" edge="1" parent="1" source="r09" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r10" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="b4" edge="1" parent="1" source="r10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r11" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="b5" edge="1" parent="1" source="r11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="db_rec" value="write record">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="b6" edge="1" parent="1" source="r11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="r12" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="b7" edge="1" parent="1" source="db_spec" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="r09" value="appliance specifications">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="605" y="820"/>
+                            <mxPoint x="1490" y="820"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="b8" edge="1" parent="1" source="db_sel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=1;entryDx=0;entryDy=0;" target="r09" value="selected appliances &amp;amp; days">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="2115" y="808"/>
+                            <mxPoint x="1535" y="808"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c1" edge="1" parent="1" source="r12" style="rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;edgeStyle=orthogonalEdgeStyle;" target="owner" value="forecasts, schedule,&lt;br&gt;comparison, history">
+                    <mxGeometry relative="1" x="-0.3596" y="18" as="geometry">
+                        <mxPoint x="-13" y="-17" as="offset"/>
+                        <mxPoint x="2380" y="402" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c2" edge="1" parent="1" source="owner" style="rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=0.955;entryY=0.533;entryDx=0;entryDy=0;entryPerimeter=0;" value="login, selection,&lt;br&gt;decisions">
+                    <mxGeometry relative="1" x="0.0189" y="18" as="geometry">
+                        <mxPoint as="offset"/>
+                        <mxPoint x="2260.1" y="439.8499999999999" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c3" edge="1" parent="1" source="r12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="r13" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="c4" edge="1" parent="1" source="r13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.275;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="db_sel" value="">
+                    <mxGeometry relative="1" x="-0.1667" y="36" as="geometry">
+                        <mxPoint x="-26" y="-35" as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="c5" edge="1" parent="1" source="r13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#5b6675;strokeWidth=1.5;fontSize=10;fontColor=#1b2430;labelBackgroundColor=#ffffff;exitX=0.875;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="db_dec" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="trace" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#eef1f4;strokeColor=#b3bcc6;strokeWidth=1.2;fontSize=12;fontColor=#1b2430;align=center;verticalAlign=middle;spacingLeft=12;spacingTop=4;" value="&lt;b&gt;PRESERVE TRACEABILITY (NFR-01)&lt;/b&gt; · every recommendation record keeps the forecast run and model version it used" vertex="1">
+                    <mxGeometry height="46" width="2090" x="220" y="840" as="geometry"/>
+                </mxCell>
+                <mxCell id="cc" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#f1f3f5;strokeColor=#4d5866;strokeWidth=1.2;fontSize=11;fontColor=#1b2430;align=left;verticalAlign=top;spacingLeft=12;spacingTop=4;" value="&lt;b&gt;CROSS-CUTTING RESPONSIBILITIES&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="115" width="2090" x="220" y="905" as="geometry"/>
+                </mxCell>
+                <mxCell id="r14" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;fontSize=11;" value="&lt;b&gt;R-14&lt;/b&gt; · Manage Runtime Configuration&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;panel and location settings, model constants, appliance defaults (60 min, 1.0 kWh, still fixed in code) · used by R-02, R-03, R-07, R-08, R-09&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="66" width="640" x="240" y="937" as="geometry"/>
+                </mxCell>
+                <mxCell id="r15" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;fontSize=11;" value="&lt;b&gt;R-15&lt;/b&gt; · Monitor Processing&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;provider failures logged with their cause · signals for stale consumption (no data for 2 h), missing forecast for tomorrow and an unavailable application (NFR-03)&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="66" width="680" x="900" y="937" as="geometry"/>
+                </mxCell>
+                <mxCell id="r16" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#4d5866;strokeWidth=1.5;fontSize=12;fontColor=#1b2430;verticalAlign=top;align=left;spacingLeft=8;spacingRight=6;spacingTop=4;fontSize=11;" value="&lt;b&gt;R-16&lt;/b&gt; · Protect Access&lt;br&gt;&lt;font style=&quot;font-size:10px;color:#4d5866&quot;&gt;authenticates the home owner; requests without a valid session are refused before any forecast, recommendation or decision is served (NFR-06)&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="66" width="690" x="1600" y="937" as="geometry"/>
+                </mxCell>
+                <mxCell id="legend" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;rounded=0;fontSize=12;fontColor=#5b6675;" value="&lt;b&gt;Legend&lt;/b&gt; &amp;nbsp; ── information flow &amp;nbsp;|&amp;nbsp; &lt;font color=&quot;#c0392b&quot;&gt;- - failure / status path&lt;/font&gt; &amp;nbsp;|&amp;nbsp; cylinder = persistent state &amp;nbsp;|&amp;nbsp; dashed box = external entity &amp;nbsp;|&amp;nbsp; &lt;font color=&quot;#c0392b&quot;&gt;⚠&lt;/font&gt; failure point &amp;nbsp;|&amp;nbsp; ⏱ waiting point" vertex="1">
+                    <mxGeometry height="24" width="1500" x="220" y="1035" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
 </mxfile>
