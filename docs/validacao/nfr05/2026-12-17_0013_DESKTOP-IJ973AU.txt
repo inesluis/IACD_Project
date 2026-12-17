@@ -1,0 +1,47 @@
+﻿# NFR-05 reproducible on another machine - 2026-12-17 00:13 UTC
+
+Environment
+  machine: DESKTOP-IJ973AU, Microsoft Windows 11 Home 10.0.26300, AMD Ryzen 7 8700F 8-Core Processor, 31.7 GB RAM
+  Docker: engine 29.8.0, compose 5.5.1
+  code: commit 9c281b7, 0 file(s) changed or untracked
+  database: shared (Supabase)
+
+Build
+  build time (no cache): 39 s
+
+Start
+  time from 'up' to healthy, backend: 7.5 s
+  OK   backend healthy after 'up' (its healthcheck) -> healthy in 7.5 s
+  time from 'up' to healthy, frontend: 10 s
+  OK   frontend healthy after 'up' (its healthcheck) -> healthy in 10 s
+
+Checks
+  OK   API health (GET /api/health) -> status ok, database up
+  OK   web app served by nginx (GET /) -> HTTP 200, index.html
+  OK   screen opened by its link (GET /previsoes) -> HTTP 200, answered with the app (React Router)
+  OK   log in through nginx (POST /api/auth/login) -> session token received
+  OK   user of the session (GET /api/me) -> user demo
+  OK   home screen data (GET /api/dashboard) -> 48 hourly values, 3 appliance(s)
+  OK   current week (GET /api/weeks/current) -> week 2026-12-14 to 2026-12-20
+  OK   Prometheus reads the API (target backend:8000) -> target http://backend:8000/metrics up
+  OK   Grafana and its database (GET /api/health) -> version 11.3.0, database ok
+
+Restart of the API
+  API recovery after 'docker compose restart backend': 7.8 s
+  OK   API back after a restart, session kept -> healthy again in 7.8 s; session still valid (user demo)
+
+Images
+  CONTAINER                      REPOSITORY                 TAG                 PLATFORM            IMAGE ID            SIZE                CREATED
+  solarcast-nfr05-backend-1      solarcast-nfr05-backend    latest              linux/amd64         5d162df35871        661MB               44 seconds ago
+  solarcast-nfr05-frontend-1     solarcast-nfr05-frontend   latest              linux/amd64         ecb8efb09084        75.1MB              46 seconds ago
+  solarcast-nfr05-grafana-1      grafana/grafana            11.3.0              linux/amd64         a0f881232a6f        646MB               2 years ago
+  solarcast-nfr05-prometheus-1   prom/prometheus            v2.55.1             linux/amd64         2659f4c2ebb7        407MB               2 years ago
+
+Measurements (no acceptance threshold was set: recorded, not judged)
+  build time (no cache): 39 s
+  time from 'up' to healthy, backend: 7.5 s
+  time from 'up' to healthy, frontend: 10 s
+  API recovery after 'docker compose restart backend': 7.8 s
+
+NFR-05 reproducible on another machine: 12 of 12 checks as required
+Total time of the run: 1.2 min
